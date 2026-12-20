@@ -26,7 +26,7 @@ npm run config:validate
 npm test
 ```
 
-`npm run dev` / `npm run build` 会先运行 `scan-icons` 和 `build:config`，因此 `src/generated/site-config.json` 总与当前 `config.yml`、`category-titles.json`、`assets/icons/footer-icons.json` 保持一致（该生成目录已加入 `.gitignore`）。
+`npm run dev` / `npm run build` 会先运行 `scan-icons` 和 `build:config`，因此 `src/generated/site-config.json` 总与当前 `config.yml`、`category-titles.json`、`category-visibility.json`、`assets/icons/footer-icons.json` 保持一致（该生成目录已加入 `.gitignore`）。
 
 | 脚本 | 作用 |
 | --- | --- |
@@ -92,6 +92,7 @@ public/icon/
 
 - 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、187 个图标**，以后台/目录实际内容为准）。
 - 分类顺序与显示标题由根目录 `category-titles.json` 的有序键值控制（键=文件夹名，值=标题）；未登记的分类排在最后。可在后台 **分类管理** 中可视化新增、编辑标题、拖动/↑↓排序后保存，也可手工编辑该 JSON。空分类只登记在 `category-titles.json`，前台仅展示已有图标的分类。`public/db.json` 由 `scripts/scan-icons.js` 按该顺序自动生成并提交，不要手工编辑。
+- **隐藏分类（仅登录可见）**由根目录 `category-visibility.json` 控制：`{ "hidden": ["分类文件夹名"] }`，由后台分类管理的隐藏开关维护并写入运行配置 `hiddenCategories`。未登录访客的首页分类、图标列表、数量统计、搜索、分类下拉框均排除隐藏分类，隐藏分类的增删也不会触发公开访客的更新提醒；管理员会话需通过 GitHub `/user` 验证 token 有效、返回 login 在白名单 `adminUsers` 中且与本地登录名一致，验证后才显示并带“仅登录可见”标记，退出或验证失败立即隐藏并清除对应筛选。**这只是前台界面隐藏，不是访问控制或加密**：仓库、`public/db.json`、构建产物与 `public/icon/...` 静态资源仍是公开的，知道分类名/直链或查看源码的人仍可访问；真正机密内容不要放进公开仓库或 Pages。
 - 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
 - 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
 - **发布期图片优化**：`npm run build` 的最后一步（`scripts/optimize-images.js`，依赖 `sharp`）只处理 `dist/icon/` 里超过 120KB 或最长边大于 1024 的 PNG/JPEG：最长边缩到 512（不放大）、PNG 调色板量化 + 最高压缩、JPEG 使用 mozjpeg，只有更小时才替换发布副本；SVG / ICO 不处理，仓库原图不改。当前 30 张图从约 46.6MB 降到约 1.7MB，`dist/icon` 约 7.7MB（主仓 `public/icon` 仍约 53MB）。需要全尺寸原图时直接从 `main` 的 `public/icon/` 获取。
@@ -102,7 +103,7 @@ public/icon/
 
 | 分区 | 功能 |
 | --- | --- |
-| 分类管理 | **新增分类**（分类文件夹名 + 可选显示标题）、**编辑显示标题**、**手动排序**（拖动点阵手柄或 ↑ / ↓）、删除无图标的空分类、恢复已保存顺序。修改先进入草稿，点击底部“保存分类并发布”统一写回 `category-titles.json`；只改分类时不会重写 `config.yml`，同时改了站点设置则一次提交两个文件。保存后新分类立即出现在“上传图标”的分类下拉框中（空分类计数为 0；下拉项显示与前台一致的完整显示标题，实际文件夹键仍作为 option value 用于仓库路径），上传图标并发布后前台按新顺序与标题展示。
+| 分类管理 | **新增分类**（分类文件夹名 + 可选显示标题）、**编辑显示标题**、**手动排序**（拖动点阵手柄或 ↑ / ↓）、**隐藏分类（仅登录可见）**、删除无图标的空分类、恢复已保存设置。修改先进入草稿，点击底部“保存分类并发布”统一写回：标题/顺序写 `category-titles.json`，隐藏开关写 `category-visibility.json`；只切换隐藏时仅提交隐藏名单，不会重写标题、`config.yml` 或 `public/db.json`。同时改了站点设置则一次提交相关文件。保存后新分类立即出现在“上传图标”的分类下拉框中（空分类计数为 0；下拉项显示与前台一致的完整显示标题，实际文件夹键仍作为 option value 用于仓库路径），上传图标并发布后前台按新顺序与标题展示。
 | 上传图标 | 选择已有分类或“＋ 新建分类…”；新建时填写**新分类名称（显示标题）**，如 `xxxxx - 新分类`，下方的 **GitHub 文件夹名 / 链接路径** 会自动提取为 `xxxxx`（也可手动改，手动改过不再自动覆盖）。留空标题则文件夹名兼作标题；重名分类复用已有目录并保留原标题。点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名与大小，可逐个移除后点击“上传并发布”。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
 | 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
@@ -157,8 +158,8 @@ public/icon/
 │   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts / catalogUpdate.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts / App.vue
-├── tests/                         # node:test：后台库（图标上传/删除、favicon、分类新增/排序）、运行配置、优化器（48 项）
-├── config.yml / category-titles.json / package.json / vue.config.js
+├── tests/                         # node:test：后台库（图标上传/删除、favicon、分类新增/排序/隐藏）、运行配置、优化器（51 项）
+├── config.yml / category-titles.json / category-visibility.json / package.json / vue.config.js
 ```
 
 ## 维护说明（相对旧版的主要修复）

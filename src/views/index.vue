@@ -41,7 +41,7 @@
           <span class="sr-only">按分类筛选</span>
           <select v-model="selectedCategory" class="category-select" aria-label="按分类筛选" :disabled="loading || Boolean(loadError) || totalCategories === 0">
             <option value="">全部分类</option>
-            <option v-for="category in categories" :key="category" :value="category">{{ formatCategoryTitle(category) }}（{{ rawData[category].length }}）</option>
+            <option v-for="category in categories" :key="category" :value="category">{{ formatCategoryTitle(category) }}（{{ visibleData[category].length }}）</option>
           </select>
           <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </div>
@@ -106,6 +106,7 @@
         <section v-for="category in displayedCategories" :key="category" class="category" :aria-label="formatCategoryTitle(category)">
           <div class="category-head">
             <h2 class="category-title">{{ formatCategoryTitle(category) }}</h2>
+            <span v-if="hiddenCategoryNames.has(category)" class="category-private-badge" title="此分类已隐藏，仅登录管理员可见">仅登录可见</span>
             <span class="category-count">{{ filtered[category].length }}</span>
             <span class="category-line" aria-hidden="true"></span>
           </div>
@@ -186,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { siteConfig } from '../siteConfig';
 import type { CopyMode, IconItem, IconMap } from '../types';
 import { formatCopyrightYear } from '../utils/copyright';
@@ -219,6 +220,8 @@ const copiedKey = ref('');
 const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
 const adminLoggedIn = ref(false);
+/** 是否已通过 GitHub /user 验证为白名单管理员；仅验证通过且已登录时才显示隐藏分类 */
+const adminVerified = ref(false);
 const updateInfo = ref<CatalogUpdateInfo | null>(null);
 const toast = reactive<{ visible: boolean; message: string; type: 'success' | 'error' }>({ visible: false, message: '', type: 'success' });
 
@@ -231,6 +234,17 @@ let pendingCatalog: { data: IconMap; signature: string } | null = null;
 
 const copyrightYear = formatCopyrightYear(config.copyright);
 const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : '直连'));
+const hiddenCategoryNames = new Set(Array.isArray(config.hiddenCategories) ? config.hiddenCategories : []);
+const canViewHiddenCategories = computed(() => config.admin.oauthReady && adminLoggedIn.value && adminVerified.value);
+/** 按访客身份过滤后的目录：未验证的管理员会话与普通访客只拿到公开分类。 */
+const visibleData = computed<IconMap>(() => {
+  if (!hiddenCategoryNames.size || canViewHiddenCategories.value) return rawData.value;
+  const result: IconMap = {};
+  for (const [category, items] of Object.entries(rawData.value)) {
+    if (!hiddenCategoryNames.has(category)) result[category] = items;
+  }
+  return result;
+});
 const updateLabel = computed(() => {
   const info = updateInfo.value;
   if (!info) return '';
@@ -297,7 +311,14 @@ async function checkCatalogUpdate(): Promise<void> {
       updateInfo.value = null;
       return;
     }
-    const diff = diffCatalogs(rawData.value, next);
+    // 提醒也按当前访客可见的分类比较：隐藏分类的增删不应向未登录访客泄露数量或触发空提醒
+    const nextVisible = filterCatalogForViewer(next);
+    if (catalogSignature(nextVisible) === catalogSignature(visibleData.value)) {
+      pendingCatalog = null;
+      updateInfo.value = null;
+      return;
+    }
+    const diff = diffCatalogs(visibleData.value, nextVisible);
     pendingCatalog = { data: next, signature: nextSignature };
     const previous = updateInfo.value;
     if (!previous || previous.added !== diff.added || previous.removed !== diff.removed) updateInfo.value = diff;
@@ -322,20 +343,29 @@ function applyCatalogUpdate(): void {
   showToast('图标列表已更新');
 }
 
-const categories = computed(() => Object.keys(rawData.value));
+function filterCatalogForViewer(data: IconMap): IconMap {
+  if (!hiddenCategoryNames.size || canViewHiddenCategories.value) return data;
+  const result: IconMap = {};
+  for (const [category, items] of Object.entries(data)) {
+    if (!hiddenCategoryNames.has(category)) result[category] = items;
+  }
+  return result;
+}
+
+const categories = computed(() => Object.keys(visibleData.value));
 const totalCategories = computed(() => categories.value.length);
-const totalIcons = computed(() => categories.value.reduce((sum, category) => sum + rawData.value[category].length, 0));
+const totalIcons = computed(() => categories.value.reduce((sum, category) => sum + visibleData.value[category].length, 0));
 const normalisedSearch = computed(() => search.value.trim().toLowerCase());
 const isFiltering = computed(() => Boolean(normalisedSearch.value || selectedCategory.value));
 
 const filtered = computed<IconMap>(() => {
   const term = normalisedSearch.value;
   const selected = selectedCategory.value;
-  if (!term && !selected) return rawData.value;
+  if (!term && !selected) return visibleData.value;
   const result: IconMap = {};
   for (const category of categories.value) {
     if (selected && category !== selected) continue;
-    const items = rawData.value[category];
+    const items = visibleData.value[category];
     const matched = term ? items.filter((item) => displayIconName(item).toLowerCase().includes(term)) : items;
     if (matched.length) result[category] = matched;
   }
@@ -405,19 +435,51 @@ function onScroll(): void {
 }
 
 /* ------------------------------ 页脚 Login / Settings / Exit（与 Gallery 相同的本地登录态约定） ------------------------------ */
-function hasStoredAdminAuth(): boolean {
+interface StoredAdminAuth { accessToken: string; user: { login: string } }
+
+function readStoredAdminAuth(): StoredAdminAuth | null {
   try {
     const raw = window.localStorage.getItem(ADMIN_AUTH_KEY);
-    if (!raw) return false;
+    if (!raw) return null;
     const saved = JSON.parse(raw);
-    return Boolean(saved && typeof saved.accessToken === 'string' && saved.accessToken && saved.user && typeof saved.user.login === 'string' && saved.user.login);
+    if (!saved || typeof saved.accessToken !== 'string' || !saved.accessToken || !saved.user || typeof saved.user.login !== 'string' || !saved.user.login) return null;
+    return { accessToken: saved.accessToken, user: { login: saved.user.login } };
   } catch {
-    return false;
+    return null;
+  }
+}
+
+let authVerifySeq = 0;
+
+/**
+ * 隐藏分类解锁：本地登录态只用于页脚按钮；隐藏分类额外要求调用 GitHub /user 验证 token 有效，
+ * 且返回的 login 同时在运行配置的 adminUsers 白名单中并与本地登录名一致。
+ * 任何失败都保持隐藏，不会因为伪造/过期 localStorage 而放出分类。
+ */
+async function verifyAdminSession(auth: StoredAdminAuth, seq: number): Promise<void> {
+  const allowed = Array.isArray(config.admin.adminUsers) ? config.admin.adminUsers.map((name) => name.toLowerCase()) : [];
+  if (!config.admin.oauthReady || !allowed.includes(auth.user.login.toLowerCase())) return;
+  try {
+    const response = await fetch('https://api.github.com/user', {
+      headers: { Authorization: `Bearer ${auth.accessToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const user = await response.json();
+    if (seq !== authVerifySeq) return;
+    const login = user && typeof user.login === 'string' ? user.login : '';
+    adminVerified.value = Boolean(login && allowed.includes(login.toLowerCase()) && login.toLowerCase() === auth.user.login.toLowerCase());
+  } catch {
+    if (seq === authVerifySeq) adminVerified.value = false;
   }
 }
 
 function syncAdminAuth(): void {
-  adminLoggedIn.value = hasStoredAdminAuth();
+  const seq = ++authVerifySeq;
+  adminVerified.value = false;
+  const auth = readStoredAdminAuth();
+  adminLoggedIn.value = Boolean(auth);
+  if (auth) void verifyAdminSession(auth, seq);
 }
 
 function onStorage(event: StorageEvent): void {
@@ -437,8 +499,19 @@ function exitAdmin(): void {
 }
 
 function onVisibilityChange(): void {
-  if (!document.hidden) void checkCatalogUpdate();
+  if (document.hidden) return;
+  // 回到页面时重新校验已存储的登录会话（离线失败或 token 被撤销时保持隐藏）
+  if (adminLoggedIn.value) syncAdminAuth();
+  void checkCatalogUpdate();
 }
+
+// 退出登录 / token 失效导致不再可见时，立刻收起隐藏分类并清除指向它的筛选
+watch(canViewHiddenCategories, (allowed) => {
+  if (allowed || !selectedCategory.value || !hiddenCategoryNames.has(selectedCategory.value)) return;
+  selectedCategory.value = '';
+  copiedKey.value = '';
+  failedKeys.clear();
+});
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -844,6 +917,22 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.category-private-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #92400e;
+  font-family: var(--font-global);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .category-line {

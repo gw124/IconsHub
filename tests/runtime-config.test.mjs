@@ -10,6 +10,7 @@ import {
   normaliseCopyright,
   renderFooterIcon,
   normaliseCategoryTitles,
+  normaliseHiddenCategories,
 } from '../scripts/lib/runtime-config.mjs';
 import { parseSiteConfig } from '../admin/lib/settings.mjs';
 
@@ -33,7 +34,8 @@ test('真实 config.yml 生成的默认运行配置：站点信息、版权、�
   assert.equal(runtime.categoryTitles.Common, 'Common - 常用');
   assert.equal(runtime.cdn.defaultMode, 'cdn');
   assert.equal(runtime.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon');
-  assert.deepEqual(runtime.admin, { visible: false, oauthReady: false, loginHref: 'admin/', icons: runtime.admin.icons });
+  assert.deepEqual(runtime.admin, { visible: false, oauthReady: false, loginHref: 'admin/', adminUsers: ['GWen124'], icons: runtime.admin.icons });
+  assert.deepEqual(runtime.hiddenCategories, []);
   assert.match(runtime.admin.icons.login, /^<svg /);
 });
 
@@ -52,7 +54,8 @@ test('后台公开配置读取 ICONSHUB_ADMIN_* 环境变量；前台只暴露�
     adminUsers: ['GWen124', 'friend'], repoOwner: 'someone', repoName: 'ForkedIcons', contentBranch: 'content',
   });
   const runtime = buildSiteRuntimeConfig(repoConfig, { env, iconData, categoryTitles });
-  assert.deepEqual(runtime.admin, { visible: true, oauthReady: true, loginHref: 'admin/?login=1', icons: runtime.admin.icons });
+  assert.deepEqual(runtime.admin, { visible: true, oauthReady: true, loginHref: 'admin/?login=1', adminUsers: ['GWen124', 'friend'], icons: runtime.admin.icons });
+  assert.deepEqual(runtime.hiddenCategories, []);
   const serialised = JSON.stringify(runtime);
   assert.equal(serialised.includes('Ov23test'), false, '前台运行配置不应包含 Client ID');
   assert.equal(serialised.includes('workers.dev'), false, '前台运行配置不应包含 Worker 地址');
@@ -144,4 +147,19 @@ test('运行配置传递 favicon 链接：远程地址规范化、相对路径�
   assert.equal(withFavicon('data:image/png;base64,AAAA').site.favicon, '');
   assert.equal(withFavicon('   ').site.favicon, '');
   assert.equal(typeof buildSiteRuntimeConfig(liveConfig, { iconData }).site.favicon, 'string');
+});
+
+
+test('隐藏分类：category-visibility.json 写入运行配置；只保留非空字符串、去重保序，不影响 db/categoryTitles', () => {
+  assert.deepEqual(normaliseHiddenCategories(undefined), []);
+  assert.deepEqual(normaliseHiddenCategories({}), []);
+  assert.deepEqual(normaliseHiddenCategories({ hidden: 'Secret' }), []);
+  assert.deepEqual(normaliseHiddenCategories({ hidden: ['Personal Assets', ' Personal Assets ', 'Secret', '', 123, null, '中文分类'] }), ['Personal Assets', 'Secret', '中文分类']);
+  const runtime = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets', 'Media Server'] } });
+  assert.deepEqual(runtime.hiddenCategories, ['Personal Assets', 'Media Server']);
+  assert.equal(runtime.categoryTitles['Personal Assets'], 'Personal Assets - 个人素材', '标题与显示设置保持不变');
+  // 后台的公开白名单随运行配置输出（Client ID / Worker 地址仍不进入前台）
+  const withAuth = buildSiteRuntimeConfig(repoConfig, { env: { ICONSHUB_ADMIN_CLIENT_ID: 'id', ICONSHUB_ADMIN_WORKER_URL: 'https://worker.example', ICONSHUB_ADMIN_USERS: '@GWen124,Helper' }, iconData });
+  assert.deepEqual(withAuth.admin.adminUsers, ['GWen124', 'Helper']);
+  assert.equal(JSON.stringify(withAuth).includes('worker.example'), false);
 });

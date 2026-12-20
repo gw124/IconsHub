@@ -8,6 +8,8 @@ export interface SiteRuntimeConfig {
     visible: boolean;
     oauthReady: boolean;
     loginHref: string;
+    /** 允许登录后台的 GitHub 用户名（公开白名单，用于校验当前会话） */
+    adminUsers: string[];
     icons: { login: string; settings: string; logout: string };
   };
   fonts: {
@@ -17,6 +19,8 @@ export interface SiteRuntimeConfig {
   };
   cdn: { baseUrl: string; defaultMode: CopyMode };
   categoryTitles: Record<string, string>;
+  /** 仅管理员登录可见的分类（真实文件夹名）；这是界面隐藏，不是访问控制 */
+  hiddenCategories: string[];
 }
 
 export type FontRegion = 'header' | 'cards' | 'global' | 'footer';

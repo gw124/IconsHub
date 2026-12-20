@@ -160,7 +160,7 @@ export function normaliseFooterLinks(config, iconData) {
 }
 
 /** 汇总前台运行配置（写入 src/generated/site-config.json 并打进前端包）。 */
-export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, packageRepository = DEFAULT_REPO, categoryTitles = {} } = {}) {
+export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, packageRepository = DEFAULT_REPO, categoryTitles = {}, categoryVisibility = {} } = {}) {
   const config = isPlainObject(rawConfig) ? rawConfig : {};
   const site = isPlainObject(config.site) ? config.site : {};
   const footer = isPlainObject(config.footer) ? config.footer : {};
@@ -168,7 +168,8 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
   const clientId = text(env[RUNTIME_ADMIN_ENV.clientId]);
   const workerUrl = text(env[RUNTIME_ADMIN_ENV.workerUrl]);
   const adminVisible = Boolean(clientId || workerUrl);
-  const oauthReady = Boolean(clientId && workerUrl && parseAdminUsers(env[RUNTIME_ADMIN_ENV.users]).length);
+  const adminUsers = parseAdminUsers(env[RUNTIME_ADMIN_ENV.users]);
+  const oauthReady = Boolean(clientId && workerUrl && adminUsers.length);
 
   let websiteUrl = '#';
   try { websiteUrl = validateFooterLink(footer.websiteUrl ?? ''); } catch { websiteUrl = '#'; }
@@ -192,6 +193,8 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
       visible: adminVisible,
       oauthReady,
       loginHref: oauthReady ? 'admin/?login=1' : 'admin/',
+      // 管理员 GitHub 登录名（与 dist/admin/config.js 一样是公开白名单）；前台只用于校验已登录会话能否查看隐藏分类
+      adminUsers,
       icons: {
         login: renderFooterIcon('SignInAlt', iconData),
         settings: renderFooterIcon('Cog', iconData),
@@ -204,6 +207,8 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
       defaultMode: COPY_MODES.includes(cdnConfig.defaultMode) ? cdnConfig.defaultMode : DEFAULT_COPY_MODE,
     },
     categoryTitles: normaliseCategoryTitles(categoryTitles),
+    // 仅界面隐藏：列出 category-visibility.json 中标记 hidden 的真实分类文件夹名
+    hiddenCategories: normaliseHiddenCategories(categoryVisibility),
   };
 }
 
@@ -215,4 +220,21 @@ export function normaliseCategoryTitles(raw) {
     if (typeof value === 'string' && value.trim()) titles[key] = value.trim();
   }
   return titles;
+}
+
+
+/** 分类隐藏名单：category-visibility.json → { hidden: string[] }；只保留非空字符串并去重（保持顺序）。 */
+export function normaliseHiddenCategories(rawVisibility) {
+  const source = isPlainObject(rawVisibility) ? rawVisibility : {};
+  if (!Array.isArray(source.hidden)) return [];
+  const hidden = [];
+  const seen = new Set();
+  for (const item of source.hidden) {
+    if (typeof item !== 'string') continue;
+    const name = item.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    hidden.push(name);
+  }
+  return hidden;
 }

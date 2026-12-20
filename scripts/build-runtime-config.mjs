@@ -23,12 +23,14 @@ export function main() {
   const configPath = path.join(ROOT, 'config.yml');
   const rawConfig = parseSiteConfig(fs.readFileSync(configPath, 'utf8'));
   const categoryTitles = normaliseCategoryTitles(readJson(path.join(ROOT, 'category-titles.json'), {}));
+  const categoryVisibility = readJson(path.join(ROOT, 'category-visibility.json'), { hidden: [] });
   const iconData = readJson(path.join(ROOT, 'assets', 'icons', 'footer-icons.json'), {});
   const pkg = readJson(path.join(ROOT, 'package.json'));
   const runtime = buildSiteRuntimeConfig(rawConfig, {
     env: process.env,
     iconData,
     categoryTitles,
+    categoryVisibility,
     packageRepository: pkg.repository,
   });
   const outDir = path.join(ROOT, 'src', 'generated');

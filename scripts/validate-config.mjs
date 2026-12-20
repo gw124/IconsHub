@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 校验 config.yml / category-titles.json / 页脚图标库是否符合当前 schema。
+ * 校验 config.yml / category-titles.json / category-visibility.json / 页脚图标库是否符合当前 schema。
  * 旧版 validate-config 仍要求已删除的 footer.authorText / authorUrl，导致 `npm run config:validate` 必然失败；
  * 现在直接复用 admin/lib 中与后台、构建脚本相同的校验器，保证三处规则一致。
  */
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSiteConfig, validateFooterLink, validateCopyMode, validateCdnBaseUrl } from '../admin/lib/settings.mjs';
 import { validateFooterSocial } from '../admin/lib/footer-settings.mjs';
 import { validateSiteFonts } from '../admin/lib/font-settings.mjs';
+import { parseCategoryVisibility } from '../admin/lib/categories.mjs';
 import { buildSiteRuntimeConfig } from './lib/runtime-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,6 +56,11 @@ export function validateConfig() {
   let categoryTitles = {};
   try { categoryTitles = JSON.parse(fs.readFileSync(path.join(ROOT, 'category-titles.json'), 'utf8')); }
   catch (error) { errors.push(`category-titles.json：${error.message}`); }
+  let categoryVisibility = { hidden: [] };
+  try {
+    categoryVisibility = JSON.parse(fs.readFileSync(path.join(ROOT, 'category-visibility.json'), 'utf8'));
+    parseCategoryVisibility(JSON.stringify(categoryVisibility));
+  } catch (error) { errors.push(`category-visibility.json：${error.message}`); }
   let iconData = {};
   try { iconData = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets', 'icons', 'footer-icons.json'), 'utf8')); }
   catch (error) { errors.push(`assets/icons/footer-icons.json：${error.message}`); }
@@ -64,7 +70,7 @@ export function validateConfig() {
     for (const item of errors) console.error(`   - ${item}`);
     return false;
   }
-  const runtime = buildSiteRuntimeConfig(config, { env: process.env, iconData, categoryTitles });
+  const runtime = buildSiteRuntimeConfig(config, { env: process.env, iconData, categoryTitles, categoryVisibility });
   console.log('✅ 配置校验通过');
   console.log(`   站点：${runtime.site.title}`);
   console.log(`   部署：${config.deployment.branch} → ${config.deployment.domain}`);
@@ -72,6 +78,7 @@ export function validateConfig() {
   console.log(`   页脚：${runtime.footerLinks.length} 个公开社交链接；管理入口${runtime.admin.visible ? (runtime.admin.oauthReady ? '已就绪' : '仅部分配置') : '未启用'}`);
   console.log(`   线路：默认 ${runtime.cdn.defaultMode}；CDN 基地址 ${runtime.cdn.baseUrl}`);
   console.log(`   字体：${runtime.fonts.links.length} 个在线样式表 · 4 个区域变量已生成`);
+  console.log(`   分类：${Object.keys(categoryTitles).length} 个标题条目；${runtime.hiddenCategories.length} 个仅登录可见（界面隐藏）`);
   return true;
 }
 
