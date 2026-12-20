@@ -35,7 +35,7 @@ import {
   applySiteSettings,
   parseSiteConfig,
   serializeSiteConfig,
-} from './lib/settings.mjs?v=ebc04f8b58be';
+} from './lib/settings.mjs?v=928db0e3d03e';
 import {
   MAX_FOOTER_LINKS,
   defaultFooterSocial,
@@ -375,6 +375,7 @@ function fillSettingsForm() {
   const form = formFromSiteConfig(state.config || {});
   $('setting-title').value = form.title;
   $('setting-description').value = form.description;
+  $('setting-favicon').value = form.favicon;
   $('setting-footer').value = form.footer;
   $('setting-footer-link').value = form.footerLink;
   $('setting-start-date').value = form.startYear;
@@ -917,6 +918,7 @@ function collectSettingsForm() {
   return {
     title: $('setting-title').value,
     description: $('setting-description').value,
+    favicon: $('setting-favicon').value,
     footer: $('setting-footer').value,
     footerLink: $('setting-footer-link').value,
     startYear: $('setting-start-date').value.trim(),

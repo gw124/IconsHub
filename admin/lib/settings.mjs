@@ -39,6 +39,31 @@ export function validateFooterLink(value) {
   return link;
 }
 
+/**
+ * 网页标签图标（favicon）链接：留空使用站点默认 favicon.ico。
+ * 允许 http(s) 绝对地址（含协议相对 //，规范化为 https）、站内相对路径（./favicon.ico、/favicon.ico、assets/icon.png）。
+ * 拒绝 javascript/data 等其它协议、账号密码、引号/尖括号/空白/反斜杠以及越级的 .. 路径。
+ */
+export function validateFaviconUrl(value) {
+  const raw = requireText(value, '网页标签图标', { max: 2048 });
+  if (!raw) return '';
+  if (/[\s"'<>`\\]/.test(raw)) throw new Error('网页标签图标链接不能包含空格、引号、尖括号、反引号或反斜杠；空格请使用 %20');
+  let parsed = null;
+  if (raw.startsWith('//')) {
+    try { parsed = new URL(`https:${raw}`); } catch { throw new Error('网页标签图标链接格式无效'); }
+  } else if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
+    try { parsed = new URL(raw); } catch { throw new Error('网页标签图标链接格式无效'); }
+    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('网页标签图标链接只允许 http(s) 地址或站内相对路径');
+  } else {
+    if (raw.startsWith('?') || raw.startsWith('#')) throw new Error('网页标签图标链接必须是图片地址，不能是页面查询或锚点');
+    if (raw.split('/').includes('..')) throw new Error('网页标签图标相对路径不能包含 ..');
+    try { new URL(raw, 'https://icons.invalid/'); } catch { throw new Error('网页标签图标链接格式无效'); }
+    return raw;
+  }
+  if (!parsed.hostname || parsed.username || parsed.password) throw new Error('网页标签图标链接无效或包含账号密码');
+  return parsed.href;
+}
+
 /** 版权起始年份：空字符串表示不设置（前台从今年开始）；否则必须是 4 位年份。 */
 export function validateStartYear(value) {
   const text = requireText(value, '版权起始年份', { max: 4 });
@@ -81,9 +106,12 @@ export function formFromSiteConfig(config) {
   const copyrightYear = copyrightSource.match(/^(\d{4})/);
   let cdnBaseUrl = '';
   try { cdnBaseUrl = validateCdnBaseUrl(cdn.baseUrl ?? ''); } catch { cdnBaseUrl = typeof cdn.baseUrl === 'string' ? cdn.baseUrl.trim() : ''; }
+  let favicon = '';
+  try { favicon = validateFaviconUrl(site.favicon ?? ''); } catch { favicon = typeof site.favicon === 'string' ? site.favicon.trim() : ''; }
   return {
     title: typeof site.title === 'string' ? site.title : 'Icons Hub',
     description: typeof site.description === 'string' ? site.description : '',
+    favicon,
     footer: typeof footer.websiteText === 'string' ? footer.websiteText : 'IconsHub',
     footerLink: typeof footer.websiteUrl === 'string' ? footer.websiteUrl : '#',
     startYear: copyrightYear ? copyrightYear[1] : '',
@@ -96,7 +124,7 @@ export function formFromSiteConfig(config) {
 
 /**
  * 把后台表单合并回原始配置，保留 deployment 等未编辑字段。
- * form: { title, description, footer, footerLink, startYear, cdnDefaultMode, cdnBaseUrl, footerSocial, fonts }
+ * form: { title, description, favicon, footer, footerLink, startYear, cdnDefaultMode, cdnBaseUrl, footerSocial, fonts }
  */
 export function applySiteSettings(original, form) {
   if (!isPlainObject(original)) throw new Error('原始配置无效');
@@ -106,6 +134,11 @@ export function applySiteSettings(original, form) {
   const site = isPlainObject(next.site) ? { ...next.site } : {};
   site.title = requireText(form.title, '网站标题', { required: true, max: 120 });
   site.description = requireText(form.description ?? '', '网站描述', { max: 500 });
+  // 旧表单/调用方未提供 favicon 时保留原值；提供空字符串表示恢复默认 favicon.ico
+  if (form.favicon !== undefined) {
+    const favicon = validateFaviconUrl(form.favicon);
+    if (favicon) site.favicon = favicon; else delete site.favicon;
+  }
   next.site = site;
 
   const footer = isPlainObject(next.footer) ? { ...next.footer } : {};
