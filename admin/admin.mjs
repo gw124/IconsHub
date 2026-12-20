@@ -660,14 +660,32 @@ function fillSettingsForm() {
   $('setting-footer').value = form.footer;
   $('setting-footer-link').value = form.footerLink;
   $('setting-start-date').value = form.startYear;
+  $('setting-cdn-enabled').checked = form.cdnEnabled !== false;
   $('setting-cdn-mode').value = form.cdnDefaultMode;
   $('setting-cdn-base').value = form.cdnBaseUrl;
+  syncCdnControls();
   state.fontsDraft = cloneSiteFonts(form.fonts || defaultSiteFonts());
   renderFontsEditor();
   const social = form.footerSocial || defaultFooterSocial();
   state.footerDraft = { secondLineEnabled: Boolean(social.secondLineEnabled), links: cloneFooterLinks(social.links) };
   $('footer-second-line-enabled').checked = state.footerDraft.secondLineEnabled;
   renderFooterEditor();
+}
+
+/** CDN 总开关：关闭时默认线路强制为直连，线路下拉与基地址置灰；保存时写入 cdn.enabled=false。 */
+function syncCdnControls() {
+  const toggle = $('setting-cdn-enabled');
+  const mode = $('setting-cdn-mode');
+  const base = $('setting-cdn-base');
+  const pill = $('cdn-state-pill');
+  const block = $('cdn-settings-block');
+  if (!toggle || !mode || !base) return;
+  const enabled = toggle.checked;
+  if (!enabled) mode.value = 'direct';
+  mode.disabled = state.busy || !enabled;
+  base.disabled = state.busy || !enabled;
+  if (block) block.classList.toggle('is-disabled', !enabled);
+  if (pill) { pill.textContent = enabled ? 'CDN 已启用' : '仅直连 · CDN 已关闭'; pill.classList.toggle('is-off', !enabled); }
 }
 
 /* ------------------------------ 在线字体编辑器（照搬 Gallery / HomePage FontRegionEditor） ------------------------------ */
@@ -943,6 +961,7 @@ function updateActionButtons() {
   document.querySelectorAll('#settings-form input, #settings-form select, #settings-form textarea').forEach((control) => {
     control.disabled = state.busy;
   });
+  syncCdnControls();
   updateSelectionUI();
 }
 
@@ -1246,7 +1265,8 @@ function collectSettingsForm() {
     footer: $('setting-footer').value,
     footerLink: $('setting-footer-link').value,
     startYear: $('setting-start-date').value.trim(),
-    cdnDefaultMode: $('setting-cdn-mode').value,
+    cdnEnabled: $('setting-cdn-enabled').checked,
+    cdnDefaultMode: $('setting-cdn-enabled').checked ? $('setting-cdn-mode').value : 'direct',
     cdnBaseUrl: $('setting-cdn-base').value,
     footerSocial: {
       secondLineEnabled: $('footer-second-line-enabled').checked,
@@ -1329,6 +1349,7 @@ async function handleSaveSettings(event) {
 function bindEvents() {
   $('logout-btn').addEventListener('click', () => { logout(); window.location.assign(new URL('../', window.location.href).href); });
   $('settings-form').addEventListener('submit', handleSaveSettings);
+  $('setting-cdn-enabled').addEventListener('change', syncCdnControls);
 
   // 分类管理：新增分类 / 恢复已保存顺序（排序按钮与拖拽事件在 renderCategoryManager 中绑定）
   $('add-category-btn').addEventListener('click', handleAddCategory);

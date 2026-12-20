@@ -53,7 +53,7 @@ docker compose pull && docker compose up -d   # 后续更新镜像
 ICONSHUB_PORT=18080 docker compose up -d
 ```
 
-- 镜像地址：`ghcr.io/gw124/iconshub`，支持 `linux/amd64` / `linux/arm64`。
+- 镜像地址：`ghcr.io/gw124/iconshub`，支持 `linux/amd64` / `linux/arm64`。Docker / 自建域名建议在后台关闭 CDN，只复制当前站点直连地址；后台开关和 `cdn.enabled: false` 同时适用于 Pages 与容器镜像。
 - 标签：`main` 分支提交发布 `latest`、`main`、`sha-<短提交>`；`git tag v1.2.3 && git push origin v1.2.3` 额外发布 `v1.2.3`、`1.2.3`、`1.2` 与对应 `sha-` 标签。工作流也可在 Actions 页面手动触发。
 - 健康检查：`GET /healthz` 返回 `200 ok`；`db.json` 与 `service-worker.js` 不缓存，带指纹的 JS/CSS 与图标按静态缓存策略提供，缺失图片返回 404 而不是回退到首页。镜像推送后工作流会按 Compose 相同的只读根文件系统、非 root、`no-new-privileges` 参数实际启动 amd64 容器，自动验证健康检查、首页、后台入口、`db.json`、缓存响应头与缺失图片 404。
 - 镜像构建参数：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`、`GITHUB_REPOSITORY`。工作流自动读取仓库 Actions Variables 并将后台 OAuth 公开配置烘焙进镜像；Fork 或自建域名时设置自己的 Variables 后打标签即可。本仓库发布的工作流固定绑定生产配置，直接用于 `icons.gw124.com`；若从 `localhost` 或其它域名访问后台 OAuth，需要用自己的回调地址重新构建镜像。
@@ -83,8 +83,9 @@ footer-social:                        # 页脚第二行（与 Gallery 的 footer
     - { name: "Github", url: "https://github.com/GWen124", icon: "Github", enabled: true }
     # name / url / icon / enabled，最多 50 项；icon 取值见 assets/icons/footer-icons.json
 cdn:
-  defaultMode: "cdn"                 # 访客首次访问默认线路：cdn 或 direct
-  baseUrl: ""                        # 留空自动生成（见下）；填写时末尾不要带 /
+  enabled: true                      # 可选，默认 true；false = 关闭 CDN 只允许直连（Docker / 自建站点建议关闭）
+  defaultMode: "cdn"                 # 仅启用 CDN 时生效：访客首次访问默认 cdn 或 direct；关闭时强制 direct
+  baseUrl: ""                        # 留空自动生成（见下）；填写时末尾不要带 /；CDN 关闭时运行配置不输出此地址
 # fonts:                             # 可选；省略时四区域默认「Inter + 系统默认中文字体」
 #   header: { fontA: "", fontB: "Inter" }   # fontA 中文/主字体，fontB 英文/数字字体（排在最前）
 #   cards:  { fontA: "", fontB: "Inter" }
@@ -94,6 +95,7 @@ cdn:
 
 - **CDN 自动地址**：`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon`。仓库坐标优先取 `ICONSHUB_ADMIN_REPO`、其次 `GITHUB_REPOSITORY`、再其次 `package.json` 的 `repository`，最后回退 `gw124/IconsHub`。Fork 后无需改代码。
 - **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
+- **关闭 CDN（只允许直连）**：后台 **站点设置 → 图标复制线路** 的「启用 CDN 线路」开关可关闭 CDN（也可在 `config.yml` 写 `cdn.enabled: false`）。关闭后运行配置为 `cdn.enabled: false`、`cdn.baseUrl: ''`、`cdn.defaultMode: direct`：首页用静态「仅直连」标记替代直连/CDN 切换，忽略本地保存的 CDN 偏好，点击任何图标只生成并复制当前站点的直连地址；重新启用后恢复默认线路与已保留的 CDN 基地址。该开关写入共享的 `config.yml`，GitHub Pages 与 Docker 镜像使用同一套后台选项，保存后由工作流重新构建两者。
 - **网页标签图标（favicon）**：`site.favicon` 可填 `https://` 图片直链（ICO / PNG / SVG 等）、协议相对 `//cdn.example.com/icon.png`（保存时规范化为 https），或 `./`、`/` 开头的站内路径；留空删除该字段并恢复站点自带 `favicon.ico`。后台保存时拒绝 `javascript:` / `data:` 等协议、账号密码、引号/尖括号/空格/反斜杠与越级 `..`；前台启动时更新 `<link rel="icon">`，相对路径基于当前站点地址解析。
 - **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
 - `public/` 不放 `config.yml` / `category-titles.json` 的副本，根目录文件是唯一配置源，构建时统一注入运行配置。
@@ -124,7 +126,7 @@ public/icon/
 | --- | --- |
 | 分类管理 | **新增分类**（分类文件夹名 + 可选显示标题）、**编辑显示标题**、**手动排序**（拖动点阵手柄或 ↑ / ↓）、**隐藏分类（仅登录可见）**、删除无图标的空分类、恢复已保存设置。修改先进入草稿，点击底部“保存分类并发布”统一写回：标题/顺序写 `category-titles.json`，隐藏开关写 `category-visibility.json`；只切换隐藏时仅提交隐藏名单，不会重写标题、`config.yml` 或 `public/db.json`。同时改了站点设置则一次提交相关文件。保存后新分类立即出现在“上传图标”的分类下拉框中（空分类计数为 0；下拉项显示与前台一致的完整显示标题，实际文件夹键仍作为 option value 用于仓库路径），上传图标并发布后前台按新顺序与标题展示。
 | 上传图标 | 选择已有分类或“＋ 新建分类…”；新建时填写**新分类名称（显示标题）**，如 `xxxxx - 新分类`，下方的 **GitHub 文件夹名 / 链接路径** 会自动提取为 `xxxxx`（也可手动改，手动改过不再自动覆盖）。留空标题则文件夹名兼作标题；重名分类复用已有目录并保留原标题。点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名与大小，可逐个移除后点击“上传并发布”。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
-| 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
+| 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、**启用/关闭 CDN 线路**（关闭时仅直连，Docker 兼容）、默认复制线路（启用 CDN 时）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
 | 页脚 | 第二行公开链接总开关、每项显示 / 隐藏、上移 / 下移、删除、新增（最多 50）、224 个 xicon 图标选择器（支持中文别名搜索） |
 | 图标管理 | 按分类展开查看 `public/icon/` 中已有图标（文件名、格式、大小），逐项勾选或跨分类全选，再批量删除所选图标；删除前二次确认，删除后自动刷新统计与分类列表。 |

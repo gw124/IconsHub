@@ -17,7 +17,7 @@ export interface SiteRuntimeConfig {
     faceCss: string;
     variables: Record<FontRegion, string>;
   };
-  cdn: { baseUrl: string; defaultMode: CopyMode };
+  cdn: { enabled: boolean; baseUrl: string; defaultMode: CopyMode };
   categoryTitles: Record<string, string>;
   /** 仅管理员登录可见的分类（真实文件夹名）；这是界面隐藏，不是访问控制 */
   hiddenCategories: string[];

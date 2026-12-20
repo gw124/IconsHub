@@ -115,6 +115,7 @@ export function formFromSiteConfig(config) {
     footer: typeof footer.websiteText === 'string' ? footer.websiteText : 'IconsHub',
     footerLink: typeof footer.websiteUrl === 'string' ? footer.websiteUrl : '#',
     startYear: copyrightYear ? copyrightYear[1] : '',
+    cdnEnabled: cdn.enabled !== false,
     cdnDefaultMode: COPY_MODES.includes(cdn.defaultMode) ? cdn.defaultMode : DEFAULT_COPY_MODE,
     cdnBaseUrl,
     footerSocial: footerSocialFromConfig(config),
@@ -124,7 +125,7 @@ export function formFromSiteConfig(config) {
 
 /**
  * 把后台表单合并回原始配置，保留 deployment 等未编辑字段。
- * form: { title, description, favicon, footer, footerLink, startYear, cdnDefaultMode, cdnBaseUrl, footerSocial, fonts }
+ * form: { title, description, favicon, footer, footerLink, startYear, cdnEnabled, cdnDefaultMode, cdnBaseUrl, footerSocial, fonts }
  */
 export function applySiteSettings(original, form) {
   if (!isPlainObject(original)) throw new Error('原始配置无效');
@@ -159,8 +160,13 @@ export function applySiteSettings(original, form) {
     if (Object.keys(next.copyright).length === 0) delete next.copyright;
   }
 
-  // 复制线路：默认线路 + 可选的自定义 CDN 基地址（留空交给构建脚本按仓库自动生成）
+  // 复制线路：CDN 总开关、默认线路与可选的自定义 CDN 基地址（留空交给构建脚本按仓库自动生成）
   const cdn = isPlainObject(next.cdn) ? { ...next.cdn } : {};
+  if (form.cdnEnabled !== undefined) {
+    if (typeof form.cdnEnabled !== 'boolean') throw new Error('CDN 开关必须是布尔值');
+    // 默认启用时不写冗余字段；只有关闭才落盘 enabled:false，旧配置语义保持不变
+    if (form.cdnEnabled) delete cdn.enabled; else cdn.enabled = false;
+  }
   cdn.defaultMode = validateCopyMode(form.cdnDefaultMode ?? DEFAULT_COPY_MODE);
   const cdnBaseUrl = validateCdnBaseUrl(form.cdnBaseUrl ?? '');
   if (cdnBaseUrl) cdn.baseUrl = cdnBaseUrl; else delete cdn.baseUrl;

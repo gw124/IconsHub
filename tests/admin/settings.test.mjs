@@ -47,6 +47,7 @@ test('读取现有 config.yml 为表单，得到站点信息、默认线路与�
   assert.equal(form.footer, 'ICONS.GW124.COM');
   assert.equal(form.footerLink, 'https://github.com/GWen124/IconsHub');
   assert.equal(form.startYear, '2025');
+  assert.equal(form.cdnEnabled, true);
   assert.equal(form.cdnDefaultMode, 'cdn');
   assert.equal(form.cdnBaseUrl, '');
   assert.deepEqual(form.footerSocial.links.map((x) => [x.name, x.enabled]), [['Github', true], ['Blog', true], ['Email', true], ['Telegram', false]]);
@@ -89,6 +90,7 @@ test('修改标题、描述、页脚、版权年份、线路与 CDN 地址并按
   assert.equal(next.footer.websiteUrl, 'https://icons.example.com');
   assert.equal(next.copyright.startDate, '2023-01-01');
   assert.equal(next.copyright.autoRange, true, '保留原有 autoRange');
+  assert.equal('enabled' in next.cdn, false, '默认启用不写冗余 enabled:true');
   assert.equal(next.cdn.defaultMode, 'direct');
   assert.equal(next.cdn.baseUrl, 'https://cdn.example.com/icons');
   // 原始对象不被修改
@@ -104,6 +106,27 @@ test('修改标题、描述、页脚、版权年份、线路与 CDN 地址并按
   const auto = applySiteSettings(repoConfig, { ...form, cdnBaseUrl: '' , cdnDefaultMode: 'cdn' });
   assert.equal('baseUrl' in auto.cdn, false);
   assert.equal(auto.deployment.domain, 'icons.gw124.com');
+});
+
+test('CDN 总开关：可关闭为只允许直连并写回 enabled:false，保留 CDN 地址以便重新启用', () => {
+  const form = formFromSiteConfig(repoConfig);
+  const disabled = applySiteSettings(repoConfig, { ...form, cdnEnabled: false, cdnDefaultMode: 'cdn', cdnBaseUrl: 'https://cdn.example.com/icons' });
+  assert.equal(disabled.cdn.enabled, false);
+  assert.equal(disabled.cdn.defaultMode, 'cdn', '保存原偏好；运行时与后台表单在关闭时强制直连');
+  assert.equal(disabled.cdn.baseUrl, 'https://cdn.example.com/icons');
+  assert.equal(formFromSiteConfig(disabled).cdnEnabled, false);
+  const text = serializeSiteConfig(disabled);
+  assert.match(text, /\ncdn:\n(?:  .*\n)*  enabled: false/);
+  const parsed = parseSiteConfig(text);
+  assert.equal(parsed.cdn.enabled, false);
+  // 重新启用
+  const enabled = applySiteSettings(disabled, { ...form, cdnEnabled: true, cdnDefaultMode: 'direct', cdnBaseUrl: 'https://cdn.example.com/icons' });
+  assert.equal('enabled' in enabled.cdn, false, '重新启用恢复为默认缺省'); assert.equal(enabled.cdn.defaultMode, 'direct');
+  // 旧调用方没有 cdnEnabled 字段时保留已有开关，不擅自改写
+  const { cdnEnabled, ...legacyForm } = form;
+  assert.equal(applySiteSettings(disabled, legacyForm).cdn.enabled, false);
+  assert.equal(applySiteSettings(repoConfig, legacyForm).cdn.enabled, undefined);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, cdnEnabled: 'false' }), /CDN 开关必须是布尔值/);
 });
 
 test('表单校验：空标题、控制字符、危险链接、非法年份、非法 CDN / 线路都会被拒绝', () => {

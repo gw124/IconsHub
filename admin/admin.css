@@ -653,3 +653,12 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
   .category-options-row { align-items: stretch; flex-direction: column; gap: 0.45rem; }
   .category-hidden-toggle { align-self: flex-start; }
 }
+
+/* 站点设置：CDN 总开关（关闭后只允许直连） */
+.cdn-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.9rem; padding: 0.76rem 0.84rem; border: 1px solid #d9e6f4; border-radius: 12px; background: #f8fbff; }
+.cdn-toggle-row .switch-row { flex: 1; min-width: min(100%, 320px); align-items: flex-start; margin: 0; }
+.cdn-toggle-row .switch-ui { margin-top: 0.06rem; }
+.cdn-state-pill { flex: none; display: inline-flex; align-items: center; padding: 0.18rem 0.58rem; border-radius: 999px; border: 1px solid #bfe8d2; background: #ecfdf3; color: #117a4b; font-size: 0.73rem; font-weight: 700; white-space: nowrap; }
+.cdn-state-pill.is-off { border-color: #f3dba6; background: #fff7e6; color: #8a5300; }
+#cdn-settings-block { transition: opacity 0.18s ease; }
+#cdn-settings-block.is-disabled { opacity: 0.5; }

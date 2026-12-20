@@ -47,6 +47,7 @@ export function validateConfig() {
   if (config.cdn !== undefined) {
     if (typeof config.cdn !== 'object' || config.cdn === null || Array.isArray(config.cdn)) errors.push('cdn：必须是对象');
     else {
+      if (config.cdn.enabled !== undefined && typeof config.cdn.enabled !== 'boolean') errors.push('cdn.enabled：必须是布尔值 true / false');
       if (config.cdn.defaultMode !== undefined) check('cdn.defaultMode', () => { validateCopyMode(config.cdn.defaultMode); });
       if (config.cdn.baseUrl !== undefined && config.cdn.baseUrl !== '') check('cdn.baseUrl', () => { validateCdnBaseUrl(config.cdn.baseUrl); });
     }
@@ -75,7 +76,7 @@ export function validateConfig() {
   console.log(`   部署：${config.deployment.branch} → ${config.deployment.domain}`);
   console.log(`   版权：© ${runtime.copyright.startYear ?? new Date().getFullYear()}（自动范围 ${runtime.copyright.autoRange ? '开' : '关'}）`);
   console.log(`   页脚：${runtime.footerLinks.length} 个公开社交链接；管理入口${runtime.admin.visible ? (runtime.admin.oauthReady ? '已就绪' : '仅部分配置') : '未启用'}`);
-  console.log(`   线路：默认 ${runtime.cdn.defaultMode}；CDN 基地址 ${runtime.cdn.baseUrl}`);
+  console.log(runtime.cdn.enabled ? `   线路：默认 ${runtime.cdn.defaultMode}；CDN 基地址 ${runtime.cdn.baseUrl}` : '   线路：仅直连（CDN 已关闭）');
   console.log(`   字体：${runtime.fonts.links.length} 个在线样式表 · 4 个区域变量已生成`);
   console.log(`   分类：${Object.keys(categoryTitles).length} 个标题条目；${runtime.hiddenCategories.length} 个仅登录可见（界面隐藏）`);
   return true;

@@ -59,10 +59,11 @@
             <span>{{ updateLabel }}</span>
           </button>
           <span class="mode-label" id="copy-mode-label">复制线路</span>
-          <div class="segmented" role="group" aria-labelledby="copy-mode-label">
+          <div v-if="cdnEnabled" class="segmented" role="group" aria-labelledby="copy-mode-label">
             <button type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
             <button type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
           </div>
+          <span v-else class="direct-only-badge" title="管理员已关闭 CDN，仅允许复制当前站点的直连地址">仅直连</span>
         </div>
       </div>
     </div>
@@ -215,7 +216,9 @@ const loading = ref(true);
 const loadError = ref('');
 const search = ref('');
 const selectedCategory = ref('');
-const mode = ref<CopyMode>(readStoredCopyMode(config.cdn.defaultMode));
+/** 管理员在后台关闭 CDN 后只允许直连：不读取访客可能保存的 CDN 偏好，也不展示 CDN 切换。 */
+const cdnEnabled = config.cdn.enabled !== false;
+const mode = ref<CopyMode>(cdnEnabled ? readStoredCopyMode(config.cdn.defaultMode) : 'direct');
 const copiedKey = ref('');
 const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
@@ -233,7 +236,7 @@ let currentCatalogSignature = '';
 let pendingCatalog: { data: IconMap; signature: string } | null = null;
 
 const copyrightYear = formatCopyrightYear(config.copyright);
-const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : '直连'));
+const modeName = computed(() => (cdnEnabled && mode.value === 'cdn' ? 'CDN' : '直连'));
 const hiddenCategoryNames = new Set(Array.isArray(config.hiddenCategories) ? config.hiddenCategories : []);
 const canViewHiddenCategories = computed(() => config.admin.oauthReady && adminLoggedIn.value && adminVerified.value);
 /** 按访客身份过滤后的目录：未验证的管理员会话与普通访客只拿到公开分类。 */
@@ -396,7 +399,7 @@ function clearFilters(): void {
 }
 
 function setMode(next: CopyMode): void {
-  if (!isCopyMode(next) || mode.value === next) return;
+  if (!isCopyMode(next) || mode.value === next || (next === 'cdn' && !cdnEnabled)) return;
   mode.value = next;
   copiedKey.value = '';
   writeStoredCopyMode(next);
@@ -411,10 +414,11 @@ function showToast(message: string, type: 'success' | 'error' = 'success'): void
 }
 
 async function copyIcon(category: string, item: IconItem): Promise<void> {
-  const urls = buildIconUrls(category, item, config.cdn.baseUrl);
   const key = cardKey(category, item);
   try {
-    await copyText(pickIconUrl(mode.value, urls));
+    // 关闭 CDN 时无论组件状态或本地存储如何，都只生成并复制直连地址
+    const url = cdnEnabled ? pickIconUrl(mode.value, buildIconUrls(category, item, config.cdn.baseUrl)) : directIconUrl(category, item);
+    await copyText(url);
     copiedKey.value = key;
     if (copiedTimer) clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => { if (copiedKey.value === key) copiedKey.value = ''; }, 1600);
@@ -837,6 +841,23 @@ onBeforeUnmount(() => {
   padding: 3px;
   border-radius: 11px;
   background: #f4f4f5;
+}
+
+.direct-only-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--font-global);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .segment {
@@ -1402,7 +1423,8 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .segment {
+  .segment,
+  .direct-only-badge {
     min-width: 50px;
     padding: 6px 11px;
   }

@@ -32,6 +32,7 @@ test('真实 config.yml 生成的默认运行配置：站点信息、版权、�
     assert.doesNotMatch(link.iconHtml, /<script|onerror=|onload=/i);
   }
   assert.equal(runtime.categoryTitles.Common, 'Common - 常用');
+  assert.equal(runtime.cdn.enabled, true);
   assert.equal(runtime.cdn.defaultMode, 'cdn');
   assert.equal(runtime.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon');
   assert.deepEqual(runtime.admin, { visible: false, oauthReady: false, loginHref: 'admin/', adminUsers: ['GWen124'], icons: runtime.admin.icons });
@@ -90,6 +91,20 @@ test('CDN 基地址：显式配置优先；空白或非法手工值回退为当�
   const customPkg = buildSiteRuntimeConfig(repoConfig, { packageRepository: 'https://github.com/bob/Icons.git', iconData });
   assert.equal(customPkg.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/bob/Icons@Web/icon');
   assert.deepEqual(resolveRepository({ GITHUB_REPOSITORY: 'not a repo' }, 'https://github.com/bob/Icons.git'), { owner: 'bob', repo: 'Icons' });
+});
+
+test('关闭 CDN：运行配置只允许直连，强制 defaultMode=direct 且不输出 CDN 基地址；重新启用恢复原设置', () => {
+  const withCdn = { ...repoConfig, cdn: { ...repoConfig.cdn, defaultMode: 'cdn', baseUrl: 'https://cdn.example.com/icons' } };
+  const disabledConfig = { ...withCdn, cdn: { ...withCdn.cdn, enabled: false } };
+  const disabled = buildSiteRuntimeConfig(disabledConfig, { iconData });
+  assert.deepEqual(disabled.cdn, { enabled: false, baseUrl: '', defaultMode: 'direct' });
+  // 即使配置保留 defaultMode:cdn / 自定义地址，关闭时也绝不生成 CDN 地址
+  assert.equal(JSON.stringify(disabled).includes('cdn.example.com'), false);
+  assert.deepEqual(buildSiteRuntimeConfig(withCdn, { iconData }).cdn, { enabled: true, defaultMode: 'cdn', baseUrl: 'https://cdn.example.com/icons' });
+  assert.deepEqual(buildSiteRuntimeConfig({ ...repoConfig, cdn: { enabled: false } }, { iconData }).cdn, { enabled: false, baseUrl: '', defaultMode: 'direct' });
+  assert.equal(buildSiteRuntimeConfig(liveConfig, { iconData }).cdn.enabled, true, '仓库未显式关闭时默认为启用，保持旧行为');
+  // 只有显式布尔 false 才关闭；非法值按默认启用，避免手写字符串 "false" 产生歧义
+  assert.equal(buildSiteRuntimeConfig({ ...withCdn, cdn: { ...withCdn.cdn, enabled: 'false' } }, { iconData }).cdn.enabled, true);
 });
 
 test('字体：默认 Inter + 系统中文；预设生成 Google Fonts 链接，自定义字体文件生成 @font-face 与稳定名称', () => {

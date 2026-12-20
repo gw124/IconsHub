@@ -202,10 +202,15 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
       },
     },
     fonts: buildFontAssets(isPlainObject(config.fonts) ? config.fonts : undefined),
-    cdn: {
-      baseUrl: resolveCdnBaseUrl(rawConfig, env, packageRepository),
-      defaultMode: COPY_MODES.includes(cdnConfig.defaultMode) ? cdnConfig.defaultMode : DEFAULT_COPY_MODE,
-    },
+    cdn: (() => {
+      // enabled:false = 只允许直连（Docker / 自建站点建议关闭）；不输出 CDN 基地址且默认线路强制 direct
+      const enabled = cdnConfig.enabled !== false;
+      return {
+        enabled,
+        baseUrl: enabled ? resolveCdnBaseUrl(rawConfig, env, packageRepository) : '',
+        defaultMode: enabled && COPY_MODES.includes(cdnConfig.defaultMode) ? cdnConfig.defaultMode : 'direct',
+      };
+    })(),
     categoryTitles: normaliseCategoryTitles(categoryTitles),
     // 仅界面隐藏：列出 category-visibility.json 中标记 hidden 的真实分类文件夹名
     hiddenCategories: normaliseHiddenCategories(categoryVisibility),
