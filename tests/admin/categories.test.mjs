@@ -11,6 +11,7 @@ import {
   serializeCategoryTitles,
   moveCategoryEntry,
   reorderCategoryEntry,
+  deriveCategoryFolderFromTitle,
 } from '../../admin/lib/categories.mjs';
 
 const SAVED = [
@@ -93,6 +94,23 @@ test('分类命名：空格、连字符与中文可直接使用；文件夹名�
   assert.deepEqual(parseCategoryTitles(text), [{ name: 'xxxxx', title: 'xxxxx - 新分类', registered: true }]);
   // 标题允许不同字符（中文/空格/连字符等），不会改变真实文件夹键，也不会被截断
   assert.deepEqual(addCategoryEntry([], 'my-tools', '我的工具 - 新分类').entry, { name: 'my-tools', title: '我的工具 - 新分类', registered: true });
+});
+
+test('上传页新分类名称自动提取 GitHub 文件夹名：取“ - ”前的名称，保留内部连字符', () => {
+  assert.equal(deriveCategoryFolderFromTitle('xxxxx - 新分类'), 'xxxxx');
+  assert.equal(deriveCategoryFolderFromTitle('  Media Server - 媒体服务  '), 'Media Server');
+  assert.equal(deriveCategoryFolderFromTitle('Self-Hosted Services - 自建服务'), 'Self-Hosted Services');
+  assert.equal(deriveCategoryFolderFromTitle('my-tools — 我的工具'), 'my-tools');
+  assert.equal(deriveCategoryFolderFromTitle('A - B - C'), 'A');
+  assert.equal(deriveCategoryFolderFromTitle('xxxxx'), 'xxxxx');
+  assert.equal(deriveCategoryFolderFromTitle('xxxxx-新分类'), 'xxxxx-新分类', '连字符两侧没有空格时不拆分');
+  assert.equal(deriveCategoryFolderFromTitle('  xxxxx  '), 'xxxxx');
+  assert.equal(deriveCategoryFolderFromTitle(''), '');
+  assert.equal(deriveCategoryFolderFromTitle(null), '');
+  // 提取结果可直接作为目录键并登记独立显示标题
+  const folder = deriveCategoryFolderFromTitle('xxxxx - 新分类');
+  const result = addCategoryEntry([], folder, 'xxxxx - 新分类');
+  assert.deepEqual(result.entry, { name: 'xxxxx', title: 'xxxxx - 新分类', registered: true });
 });
 
 test('保存分类：生成有序 JSON（2 空格缩进 + 换行），所有条目登记并校验，任何非法标题整体拒绝', () => {

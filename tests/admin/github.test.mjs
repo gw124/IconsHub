@@ -187,5 +187,8 @@ test('publishCommit 支持同时上传图标与批量删除：tree 中新文件�
   await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: ['../outside.png'], fetchImpl }), /待删除文件路径无效/);
   await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: ['/abs.png'], fetchImpl }), /待删除文件路径无效/);
   await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: Array.from({ length: 21 }, (_, i) => `public/icon/Common/${i}.png`), fetchImpl }), /单次最多删除 20 个文件/);
-  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: Array.from({ length: 21 }, (_, i) => ({ path: `${i}.png`, base64: 'eA==' })), fetchImpl }), /单次最多提交 20 个文件/);
+  // 写入上限 21 = 最多 20 个图标 + 1 个同批登记的分类标题文件；超过仍需拒绝
+  const withMetadata = await publishCommit({ token: 'tok', owner: 'gw124', repo: 'IconsHub', branch: 'main', message: 'm', files: [...Array.from({ length: 20 }, (_, i) => ({ path: `public/icon/NewCat/${i}.png`, base64: 'eA==' })), { path: 'category-titles.json', base64: 'e30K' }], fetchImpl });
+  assert.equal(withMetadata.commitSha, 'commitB');
+  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: Array.from({ length: 22 }, (_, i) => ({ path: `${i}.png`, base64: 'eA==' })), fetchImpl }), /单次最多提交 21 个文件/);
 });

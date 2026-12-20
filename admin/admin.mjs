@@ -37,6 +37,8 @@ import {
   serializeCategoryTitles,
   moveCategoryEntry,
   reorderCategoryEntry,
+  validateCategoryTitle,
+  deriveCategoryFolderFromTitle,
 } from './lib/categories.mjs';
 import {
   CONFIG_FILE_PATH,
@@ -103,6 +105,7 @@ const state = {
   fontsDraft: defaultSiteFonts(),
   iconData: null,
   iconTargetIndex: null,
+  newCategoryFolderTouched: false,
   activeTab: 'upload',
 };
 
@@ -234,7 +237,7 @@ function logout(message = '') {
   state.config = null; state.configText = ''; state.iconData = null;
   state.tree = []; state.categories = []; state.queue = [];
   state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
-  state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null;
+  state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null; state.newCategoryFolderTouched = false;
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
   const picker = $('icon-picker'); if (picker) picker.hidden = true;
@@ -246,6 +249,7 @@ function logout(message = '') {
   $('settings-progress').textContent = '';
   $('upload-queue').textContent = '';
   $('upload-progress').textContent = '';
+  resetNewCategoryInputs();
   $('icon-library').textContent = '';
   $('category-order-list').textContent = '';
   $('category-add-progress').textContent = '';
@@ -384,6 +388,7 @@ async function loadWorkspace(preferredCategory = null) {
   $('stats-label').textContent = `${state.categories.length} 个分类 · ${totalIcons} 个图标`;
   $('category-add-progress').textContent = '';
   $('category-add-progress').className = 'muted';
+  resetNewCategoryInputs();
 
   renderCategorySelect(preferredCategory);
   fillSettingsForm();
@@ -417,6 +422,21 @@ function renderCategorySelect(preferredCategory) {
 
 function syncNewCategoryVisibility() {
   $('new-category-row').hidden = $('category-select').value !== '__new__';
+}
+
+/** 上传页新建分类：显示标题输入时自动维护 GitHub 文件夹名；用户手动改过文件夹名后不再覆盖。 */
+function syncNewCategoryFolderMode() {
+  const badge = $('new-category-folder-mode');
+  if (!badge) return;
+  badge.textContent = state.newCategoryFolderTouched ? '手动指定' : '自动提取';
+  badge.classList.toggle('is-manual', state.newCategoryFolderTouched);
+}
+
+function resetNewCategoryInputs() {
+  $('new-category-name').value = '';
+  $('new-category-title').value = '';
+  state.newCategoryFolderTouched = false;
+  syncNewCategoryFolderMode();
 }
 
 /* ------------------------------------------------------------------ 分类管理：新增分类 / 编辑显示标题 / 手动排序（草稿统一保存） */
@@ -868,6 +888,7 @@ function updateActionButtons() {
   const fileInput = $('file-input'); if (fileInput) fileInput.disabled = state.busy;
   const categorySelect = $('category-select'); if (categorySelect) categorySelect.disabled = state.busy;
   const newCategory = $('new-category-name'); if (newCategory) newCategory.disabled = state.busy;
+  const newCategoryTitle = $('new-category-title'); if (newCategoryTitle) newCategoryTitle.disabled = state.busy;
   const addCategoryBtn = $('add-category-btn'); if (addCategoryBtn) addCategoryBtn.disabled = state.busy;
   const resetCategoryBtn = $('reset-category-order'); if (resetCategoryBtn) resetCategoryBtn.disabled = state.busy || !state.categoryDraftDirty;
   document.querySelectorAll('#category-order-list .icon-btn').forEach((button) => {
@@ -1016,17 +1037,42 @@ async function handleUpload() {
   const progress = $('upload-progress');
   progress.textContent = '';
   showBanner('');
-  let token; let category;
+  let token; let category; let registeredTitle = ''; let newCategoryTitlesText = null;
   try {
     token = await getValidToken();
     const selected = $('category-select').value;
-    category = selected === '__new__' ? sanitizeIconCategory($('new-category-name').value) : String(selected);
-    if (!category || category === '__new__') throw new Error('请选择分类或填写新分类名称');
     if (selected === '__new__') {
-      // 新分类与已保存的登记分类 / 现有文件夹仅大小写不同时复用已有名称，避免产生重复分类或丢失自定义标题
-      const existing = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
-      if (existing) category = existing;
+      const titleInput = $('new-category-title').value;
+      let rawFolder = $('new-category-name').value;
+      // 文件夹名留空时仍可按显示标题自动提取；用户手动填写时尊重手动值
+      if (!rawFolder.trim()) rawFolder = deriveCategoryFolderFromTitle(titleInput);
+      category = sanitizeIconCategory(rawFolder);
+      const desiredTitle = titleInput.trim() ? validateCategoryTitle(titleInput, '新分类显示标题') : '';
+      // 与已保存的登记分类 / 现有文件夹仅大小写不同时复用已有名称，避免重复目录或丢失自定义标题
+      const existingName = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
+      if (existingName) {
+        category = existingName;
+        const isRegistered = state.categorySavedEntries.some((entry) => entry.name === existingName);
+        if (isRegistered) {
+          if (desiredTitle && desiredTitle !== categoryDisplayTitle(existingName)) {
+            throw new Error(`分类“${existingName}”已存在。请直接从下拉框选择；如需修改显示标题，请到「分类管理」编辑。`);
+          }
+        } else {
+          // 仓库里已有图标文件夹但尚未登记显示标题：本次上传顺带登记
+          const added = addCategoryEntry(state.categorySavedEntries, existingName, desiredTitle);
+          newCategoryTitlesText = serializeCategoryTitles(added.entries);
+          registeredTitle = added.entry.title;
+        }
+      } else {
+        // 全新分类：本次上传原子提交图标 + category-titles.json 登记，显示标题与真实文件夹名互不影响
+        const added = addCategoryEntry(state.categorySavedEntries, category, desiredTitle);
+        newCategoryTitlesText = serializeCategoryTitles(added.entries);
+        registeredTitle = added.entry.title;
+      }
+    } else {
+      category = String(selected);
     }
+    if (!category || category === '__new__') throw new Error('请选择分类或填写新分类名称');
     if (!state.queue.length) throw new Error('请先选择要上传的图标文件');
   } catch (error) { explainFailure(error, progress); return; }
 
@@ -1043,17 +1089,20 @@ async function handleUpload() {
       const base64 = await fileToBase64(item.file);
       files.push({ path: unique.path, base64 });
     }
+    const iconCount = files.length;
+    // 新分类登记作为同一次 Git tree / commit 的附加文件（20 个图标 + 1 个元数据文件在允许上限内）
+    if (newCategoryTitlesText !== null) files.push({ path: CATEGORY_TITLES_PATH, base64: encodeBase64Utf8(newCategoryTitlesText) });
     progress.textContent = '正在上传到 GitHub…';
-    const message = `Upload ${files.length} icon${files.length > 1 ? 's' : ''} to ${category} via IconsHub admin`;
+    const message = `Upload ${iconCount} icon${iconCount > 1 ? 's' : ''} to ${category} via IconsHub admin`;
     const result = await publishCommit({
       token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch, message, files,
       onProgress: (event) => { progress.textContent = event.text; },
     });
     state.queue = [];
     renderQueue();
+    resetNewCategoryInputs();
     progress.textContent = `✅ 已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
-    showBanner(`已把 ${files.length} 个图标提交到 ${REPO.branch} 分支的 ${category}/，正在自动构建发布。`, 'ok');
-    $('new-category-name').value = '';
+    showBanner(`已把 ${iconCount} 个图标提交到 ${REPO.branch} 分支的 ${category}/，正在自动构建发布。${registeredTitle ? `同时登记显示标题“${registeredTitle}”，前台仍按新标题显示，实际目录与链接路径为 ${category}/。` : ''}`, 'ok');
     await loadWorkspace(category);
     void watchPublish(result.commitSha, '图标上传成功并已发布上线', 'upload');
   } catch (error) {
@@ -1257,6 +1306,15 @@ function bindEvents() {
 
   // 上传图标
   $('category-select').addEventListener('change', syncNewCategoryVisibility);
+  $('new-category-title').addEventListener('input', () => {
+    if (state.busy || state.newCategoryFolderTouched) return;
+    $('new-category-name').value = deriveCategoryFolderFromTitle($('new-category-title').value);
+  });
+  $('new-category-name').addEventListener('input', () => {
+    if (state.busy) return;
+    state.newCategoryFolderTouched = true;
+    syncNewCategoryFolderMode();
+  });
   $('file-input').addEventListener('change', (event) => { addFiles(event.target.files); event.target.value = ''; });
   const zone = $('drop-zone');
   ['dragenter', 'dragover'].forEach((name) => zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.add('drag-over'); }));
