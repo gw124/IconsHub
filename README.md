@@ -114,6 +114,7 @@ public/icon/
 - **删除图标**：在 Git tree 中把所选路径的 `sha` 置为 `null`，只允许删除当前文件树里真实存在的受支持图标；同时最多删除 20 个。删除会进入 Git 历史，之后仍可从旧提交恢复；分类下最后一个图标被删后该分类自动消失。
 - 所有改动提交后页面轮询 GitHub Actions，与提交 SHA 精确匹配并显示 `已提交/等待构建 → 已排队 → 正在构建并部署 → 已发布上线`。YAML 写回保留 `deployment` 与未知字段；注释会被 YAML 序列化器移除属正常现象。发布成功 / 失败会同时更新“发布状态”卡片与顶部提示。
 - 登录需要一次性配置 OAuth App、Worker 与仓库 Variables，完整步骤见 [cloudflare-worker/iconshub-oauth/README.md](cloudflare-worker/iconshub-oauth/README.md)。未配置时 `/admin/` 安全地显示“尚未完成配置”的提示，前台不显示 `Login`；只配置了 Client ID 或 Worker URL 之一时前台显示 `Login` 但指向 `/admin/` 的配置提示。
+- 后台顶栏始终显示带房屋图标的 **返回首页** 按钮（`../`，兼容根路径与子路径部署），未登录的配置提示页也可一键回到图标库首页。
 - Footer 登录态读取 `localStorage` 的 `iconshub_admin_github_auth_v1`：未登录显示 `Login`，登录后显示 `Settings` 与 `Exit`，跨标签页通过 `storage` 事件同步；`Exit` 确认后清除本地凭据（与 Gallery 相同的单管理员边界，不是多用户权限系统）。
 
 构建期公开配置：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`。`dist/admin/config.js` 只含这些公开值；Client Secret / Token 永远不会进入构建产物或仓库。
