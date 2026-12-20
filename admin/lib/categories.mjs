@@ -23,6 +23,19 @@ export function validateCategoryTitle(value, label = '分类显示标题') {
   return title;
 }
 
+/**
+ * 上传页“新分类名称”自动提取 GitHub 文件夹名：
+ * 取第一个“空格 + 连字符 + 空格”之前的部分，例如「xxxxx - 新分类」→「xxxxx」，
+ * 「Self-Hosted Services - 自建服务」→「Self-Hosted Services」（名称内部的连字符不拆）。
+ * 没有独立分隔符时原样使用整个名称；最终仍会经过 sanitizeIconCategory 校验。
+ */
+export function deriveCategoryFolderFromTitle(title) {
+  const text = String(title ?? '').normalize('NFC').trim();
+  if (!text) return '';
+  const match = text.match(/^(.+?)\s+[-–—]\s+/u);
+  return (match ? match[1] : text).trim();
+}
+
 /** 解析仓库中的 category-titles.json，返回按文件顺序排列的条目。 */
 export function parseCategoryTitles(text) {
   let raw;

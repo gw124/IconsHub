@@ -7,8 +7,10 @@
 
 export const GITHUB_API = 'https://api.github.com';
 
-/** 单次 Git Data API 提交允许携带的文件数（配置 1 个 / 图标单批最多 20 个）。 */
+/** 单次 Git Data API 提交允许携带的业务文件数（配置 1 个 / 图标单批最多 20 个 / 删除最多 20 个）。 */
 export const MAX_FILES_PER_COMMIT = 20;
+/** 写入文件上限：单批最多 20 个图标之外，允许同一提交附带 1 个 category-titles.json 分类登记文件。 */
+export const MAX_FILE_BLOBS_PER_COMMIT = MAX_FILES_PER_COMMIT + 1;
 
 export class GitHubApiError extends Error {
   constructor(message, { status = 0, method = '', path = '', details = null } = {}) {
@@ -149,7 +151,7 @@ export async function publishCommit({
   const opts = { fetchImpl };
   if (!Array.isArray(files) || !Array.isArray(deletions)) throw new Error('提交内容格式无效');
   if (files.length === 0 && deletions.length === 0) throw new Error('没有需要提交的变更');
-  if (files.length > MAX_FILES_PER_COMMIT) throw new Error(`单次最多提交 ${MAX_FILES_PER_COMMIT} 个文件`);
+  if (files.length > MAX_FILE_BLOBS_PER_COMMIT) throw new Error(`单次最多提交 ${MAX_FILE_BLOBS_PER_COMMIT} 个文件`);
   if (deletions.length > MAX_FILES_PER_COMMIT) throw new Error(`单次最多删除 ${MAX_FILES_PER_COMMIT} 个文件`);
   for (const path of deletions) {
     if (typeof path !== 'string' || !path || path.startsWith('/') || path.includes('\\') || path.includes('\0') || path.split('/').includes('..')) {
