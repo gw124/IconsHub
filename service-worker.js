@@ -88,12 +88,3 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
-
-// 消息事件：手动清理缓存 / 立即启用新版本
-self.addEventListener('message', (event) => {
-  if (!event.data) return;
-  if (event.data.type === 'CLEAR_CACHE') {
-    event.waitUntil(caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name)))));
-  }
-  if (event.data.type === 'SKIP_WAITING') self.skipWaiting();
-});

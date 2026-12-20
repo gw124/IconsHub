@@ -3,1144 +3,955 @@
     {
       "name": "10000",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "10010",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "115",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "123Pan",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "189drive",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Alicloud",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Alist",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Apple",
       "type": "jpeg",
-      "ext": ".jpeg",
-      "course": ""
+      "ext": ".jpeg"
     },
     {
       "name": "Apple_Music",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Audiences",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "BaiduDrive",
       "type": "svg",
-      "ext": ".svg",
-      "course": ""
+      "ext": ".svg"
     },
     {
       "name": "Baidu_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Baidu_C",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Baidumap",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Bilibili_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Bilibili_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Bilibili_E",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Chatgpt",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Chrome",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "ClawCloud_Run",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Cloudflare_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Cloudflare_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Cursor",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Deepseek",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Disney+",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Docker",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Docker_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Doubao",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Dscloud",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "FRDS",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Facebook",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "FanQieNovel",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "FinalShell",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Gaodemap",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Gemini",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Github-actions_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Github-actions_B.png",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Github_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Github_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Github_C",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Gmail",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Google",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Google_cloud",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Googledrive",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Googlemap",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Googlevoice",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "GreasyFork",
       "type": "svg",
-      "ext": ".svg",
-      "course": ""
+      "ext": ".svg"
     },
     {
       "name": "Grok",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ikuai",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Instagram",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Itellyou",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "JingDong",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Linux",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "M-Team",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Macos",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Mercury_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Mercury_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Netflix_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Netflix_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Onedrive",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Openlist_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Openwrt_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Openwrt_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "QQ Music",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "QQ",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "QiDian",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Racknerd",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Safari",
       "type": "jpeg",
-      "ext": ".jpeg",
-      "course": ""
+      "ext": ".jpeg"
     },
     {
       "name": "TMDB_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "TMDB_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "TMDB_C",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Taobao",
       "type": "jpeg",
-      "ext": ".jpeg",
-      "course": ""
+      "ext": ".jpeg"
     },
     {
       "name": "Telegram_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telegram_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tencent Video",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tencent_Drive",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tencent_cloud",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "TianMao",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tiktok",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Translate",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tumblr",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Twitter",
       "type": "jpeg",
-      "ext": ".jpeg",
-      "course": ""
+      "ext": ".jpeg"
     },
     {
       "name": "Ubuntu",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Vscode",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Wechat",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Wecom",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows-server",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows10",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows11",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows7",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows8",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Windows95",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Xiaomi",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Youtube_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Youtube_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Youtube_C",
       "type": "svg",
-      "ext": ".svg",
-      "course": ""
+      "ext": ".svg"
     },
     {
       "name": "Zhihu",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "iCloud",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "iQIYI",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "小红书",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "闲鱼",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     }
   ],
   "Self-Hosted Services": [
     {
       "name": "AdGuard",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Autosymlink",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Bitwarden",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Clouddrive",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Cloudreve",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "DDNS",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Docker-copilot_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "DockerCopilot_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Duplicati_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Duplicati_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Emby",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Frp",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ha_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ha_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ha_C",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Komari",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "MoviePilot_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "MoviePilot_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Navidrome",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Nezha Monitoring",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Npm",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Nps",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Open-webui",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Openlist",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Plex_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Plex_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Qbittorrent",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Qinglong_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Qinglong_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Rclone_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Rclone_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Redia_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Redia_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Sunpanel",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Symedia_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Symedia_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Symedia_Bot",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Symedia_Bot_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Symedia_C",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Syncthing_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Syncthing_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_A_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_A_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_B_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_B_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_Bot",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Telexfer_Bot_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Torra",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Vaultwarden",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Watchtower",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     }
   ],
   "Virtual Private Network": [
     {
       "name": "3x-ui",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Clash",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "H-UI",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Mihomo",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Openvpn_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Quantumultx",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Shadowrocket",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Sub Store",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Surge",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tailscale_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Tailscale_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "V2rayA",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Wireguard",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Yacd-meta",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Zerotier",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     }
   ],
   "Personal Assets": [
     {
       "name": "及時行樂Logo_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "及時行樂Logo_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "樂",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "樂_ICO",
       "type": "ico",
-      "ext": ".ico",
-      "course": ""
+      "ext": ".ico"
     },
     {
       "name": "樂_圆",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "樂_圆_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "樂_方",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "樂_方_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     }
   ],
   "Uncategorized": [
     {
       "name": "Fingerprint",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Iptv",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ipw.cn",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Linkace_A",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Linkace_B",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Myicon",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Myicon",
       "type": "svg",
-      "ext": ".svg",
-      "course": ""
+      "ext": ".svg"
     },
     {
       "name": "QR_Code",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "SpiralBall",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Terminal",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Time",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Ugos-pro",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "Zimuku",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "other",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     },
     {
       "name": "亚洲",
       "type": "png",
-      "ext": ".png",
-      "course": ""
+      "ext": ".png"
     }
   ]
 }
