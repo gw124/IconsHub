@@ -20,6 +20,9 @@ jobs:
   publish:
     name: Build amd64 / arm64 and push to GHCR
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,6 +60,7 @@ jobs:
             type=sha,prefix=sha-,format=short
 
       - name: Build and push multi-architecture image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -74,3 +78,46 @@ jobs:
             GITHUB_REPOSITORY=${{ github.repository }}
           cache-from: type=gha,scope=iconshub-container
           cache-to: type=gha,mode=max,scope=iconshub-container
+
+  smoke-test:
+    name: Run read-only container and verify HTTP
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull published image and start with read-only root filesystem
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}
+        run: |
+          docker pull "$IMAGE"
+          docker run --detach --name iconshub-smoke \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --security-opt no-new-privileges:true \
+            --publish 18080:8080 \
+            "$IMAGE"
+
+      - name: Verify health, static files, cache headers and 404 fallback
+        run: |
+          set -euo pipefail
+          BASE=http://127.0.0.1:18080
+          for attempt in $(seq 1 20); do
+            if [ "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/healthz" 2>/dev/null || true)" = "200" ]; then break; fi
+            sleep 1
+          done
+          test "$(curl -fsS "$BASE/healthz")" = "ok"
+          test "$(curl -fsS -o /dev/null -w '%{http_code}' "$BASE/")" = "200"
+          test "$(curl -fsS -o /dev/null -w '%{http_code}' "$BASE/admin/")" = "200"
+          test "$(curl -fsS -o /dev/null -w '%{http_code}' "$BASE/favicon.ico")" = "200"
+          # 缺失的图标必须 404，不能被 SPA 回退成 HTML 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/icon/Common/__missing__icon__.png")" = "404"
+          # db.json 可读取、非空分类，且使用 no-cache 与安全头
+          curl -fsS "$BASE/db.json" -o /tmp/iconshub-docker-db.json
+          node -e "const db=JSON.parse(require('fs').readFileSync('/tmp/iconshub-docker-db.json','utf8')); if (!db || Object.keys(db).length === 0) process.exit(1); console.log('categories:', Object.keys(db).length, 'icons:', Object.values(db).flat().length);"
+          curl -fsSI "$BASE/db.json" | tr -d '\r' | grep -qi '^cache-control: no-cache'
+          curl -fsSI "$BASE/service-worker.js" | tr -d '\r' | grep -qi '^cache-control: no-cache'
+          curl -fsSI "$BASE/favicon.ico" | tr -d '\r' | grep -qi '^x-content-type-options: nosniff'
+          echo "✅ read-only container smoke test passed"
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs iconshub-smoke || true

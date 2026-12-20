@@ -55,7 +55,7 @@ ICONSHUB_PORT=18080 docker compose up -d
 
 - 镜像地址：`ghcr.io/gw124/iconshub`，支持 `linux/amd64` / `linux/arm64`。
 - 标签：`main` 分支提交发布 `latest`、`main`、`sha-<短提交>`；`git tag v1.2.3 && git push origin v1.2.3` 额外发布 `v1.2.3`、`1.2.3`、`1.2` 与对应 `sha-` 标签。工作流也可在 Actions 页面手动触发。
-- 健康检查：`GET /healthz` 返回 `200 ok`；`db.json` 与 `service-worker.js` 不缓存，带指纹的 JS/CSS 与图标按静态缓存策略提供，缺失图片返回 404 而不是回退到首页。
+- 健康检查：`GET /healthz` 返回 `200 ok`；`db.json` 与 `service-worker.js` 不缓存，带指纹的 JS/CSS 与图标按静态缓存策略提供，缺失图片返回 404 而不是回退到首页。镜像推送后工作流会按 Compose 相同的只读根文件系统、非 root、`no-new-privileges` 参数实际启动 amd64 容器，自动验证健康检查、首页、后台入口、`db.json`、缓存响应头与缺失图片 404。
 - 镜像构建参数：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`、`GITHUB_REPOSITORY`。工作流自动读取仓库 Actions Variables 并将后台 OAuth 公开配置烘焙进镜像；Fork 或自建域名时设置自己的 Variables 后打标签即可。本仓库发布的工作流固定绑定生产配置，直接用于 `icons.gw124.com`；若从 `localhost` 或其它域名访问后台 OAuth，需要用自己的回调地址重新构建镜像。
 - 容器仅提供静态页面与图标链接，账号登录仍在浏览器通过 GitHub OAuth 完成；镜像不保存 Token、Client Secret 或外部数据库，也不包含原始大图。CI 发布权限仅使用临时 `GITHUB_TOKEN`（`contents: read`、`packages: write`），不依赖仓库 Secrets。
 
