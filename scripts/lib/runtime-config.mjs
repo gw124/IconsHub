@@ -1,6 +1,6 @@
 /**
  * 构建期生成前台 / 后台所需的公开运行配置。
- * - config.yml 是唯一配置源；浏览器不再自行解析 YAML（旧的简易解析器会把 false 当成真值）。
+ * - config.yml 是唯一配置源，构建期解析为类型正确的运行配置，浏览器不直接解析 YAML。
  * - 这里只产出公开信息：GitHub OAuth 的 Client ID / Worker URL 等只注入 admin/config.js，
  *   Client Secret / Token 永远不会进入构建产物。
  */

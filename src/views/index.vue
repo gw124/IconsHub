@@ -894,7 +894,7 @@ onBeforeUnmount(() => {
 
 .category-title {
   font-family: var(--font-cards);
-  /* 与放大后的 80px 图标形成清晰层级：桌面 18px / 窄屏 17px（原 15px / 14.5px 偏小） */
+  /* 与放大后的 80px 图标形成清晰层级：桌面 18px / 窄屏 17px */
   font-size: 18px;
   font-weight: 650;
   line-height: 1.35;

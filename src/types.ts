@@ -38,7 +38,6 @@ export interface IconItem {
   name: string;
   type?: string;
   ext?: string;
-  course?: string;
 }
 
 export type IconMap = Record<string, IconItem[]>;

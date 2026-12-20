@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * 校验 config.yml / category-titles.json / category-visibility.json / 页脚图标库是否符合当前 schema。
- * 旧版 validate-config 仍要求已删除的 footer.authorText / authorUrl，导致 `npm run config:validate` 必然失败；
- * 现在直接复用 admin/lib 中与后台、构建脚本相同的校验器，保证三处规则一致。
+ * 校验 config.yml / category-titles.json / category-visibility.json / 页脚图标库。
+ * 复用 admin/lib 与构建脚本相同的校验器，保证后台、校验命令和构建规则一致。
  */
 import fs from 'node:fs';
 import path from 'node:path';

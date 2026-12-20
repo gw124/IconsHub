@@ -17,11 +17,6 @@ export function iconFileName(item: IconItem): string {
   return `${item.name}${item.ext || (item.type === 'svg' ? '.svg' : '.png')}`;
 }
 
-/** 图标在 icon/ 目录下的相对路径（未编码）。 */
-export function iconRelativePath(category: string, item: IconItem): string {
-  return `${category}/${iconFileName(item)}`;
-}
-
 /** 逐段编码路径；斜杠保留为分隔符，每段内的特殊字符全部转义。 */
 export function encodeIconPath(category: string, item: IconItem): string {
   return [category, iconFileName(item)].map((segment) => encodeURIComponent(segment)).join('/');

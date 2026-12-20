@@ -9,17 +9,14 @@
   },
   "license": "MIT",
   "scripts": {
-    "serve": "vue-cli-service serve",
     "build": "npm run scan-icons && npm run build:config && vue-cli-service build && npm run build:admin && npm run optimize-images",
     "build:config": "node scripts/build-runtime-config.mjs",
     "build:admin": "node scripts/build-admin.mjs",
     "scan-icons": "node scripts/scan-icons.js",
     "dev": "npm run scan-icons && npm run build:config && vue-cli-service serve",
-    "watch": "node scripts/simple-watch.js",
     "optimize-images": "node scripts/optimize-images.js",
     "config:validate": "node scripts/validate-config.mjs",
-    "test": "node --test tests/*.test.mjs tests/admin/*.test.mjs",
-    "build:optimized": "npm run build"
+    "test": "node --test tests/*.test.mjs tests/admin/*.test.mjs"
   },
   "dependencies": {
     "core-js": "^3.8.3",

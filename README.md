@@ -2,8 +2,6 @@
 
 简洁的在线图标库：浏览、搜索图标，点击即可复制 **直连** 或 **CDN** 链接，方便 NAS 仪表板、导航页等场景直接引用。
 
-![IconsHub 首页](public/screenshot.png)
-
 ## 特性
 
 - **简洁的界面**：中性配色、吸顶搜索栏、分类筛选、数字友好的名称排序、原生懒加载与失败占位；桌面 / 平板 / 手机自适应，支持键盘操作与 `prefers-reduced-motion`。
@@ -33,11 +31,10 @@ npm test
 | `npm run dev` | 扫描图标 → 生成运行配置 → 启动 Vue CLI 开发服务器 |
 | `npm run build` | 扫描图标 → 生成运行配置 → 构建前台 → 生成 `dist/admin/` → 优化 `dist/icon/` 发布副本 |
 | `npm run scan-icons` | 扫描 `public/icon/<分类>/` 重新生成 `public/db.json` |
-| `npm run watch` | 监听 `public/icon/` 变化并自动重新扫描（开发辅助） |
 | `npm run build:config` | 仅重新生成前台运行配置 |
 | `npm run build:admin` | 仅把 `admin/` 复制到 `dist/admin/` 并注入公开配置、内容指纹 |
 | `npm run optimize-images` | 仅优化已构建的 `dist/icon/` 位图（不影响主仓原图） |
-| `npm run config:validate` | 校验 `config.yml` / 分类标题 / 页脚图标库 |
+| `npm run config:validate` | 校验 `config.yml` / 分类标题 / 分类隐藏名单 / 页脚图标库 |
 | `npm test` | 运行 `node:test` 单元测试（无需浏览器） |
 
 ## 配置：`config.yml`
@@ -77,7 +74,7 @@ cdn:
 - **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
 - **网页标签图标（favicon）**：`site.favicon` 可填 `https://` 图片直链（ICO / PNG / SVG 等）、协议相对 `//cdn.example.com/icon.png`（保存时规范化为 https），或 `./`、`/` 开头的站内路径；留空删除该字段并恢复站点自带 `favicon.ico`。后台保存时拒绝 `javascript:` / `data:` 等协议、账号密码、引号/尖括号/空格/反斜杠与越级 `..`；前台启动时更新 `<link rel="icon">`，相对路径基于当前站点地址解析。
 - **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
-- 旧的 `public/config.yml`、`public/category-titles.json` 副本已移除，避免与根目录源文件不同步。
+- `public/` 不放 `config.yml` / `category-titles.json` 的副本，根目录文件是唯一配置源，构建时统一注入运行配置。
 
 ## 图标管理
 
@@ -90,11 +87,11 @@ public/icon/
 └── Uncategorized/
 ```
 
-- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、187 个图标**，以后台/目录实际内容为准）。
+- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`。当前分类与图标数量以 `public/db.json` 或后台统计为准（`db.json` 包含隐藏分类，前台按访客登录状态过滤）。
 - 分类顺序与显示标题由根目录 `category-titles.json` 的有序键值控制（键=文件夹名，值=标题）；未登记的分类排在最后。可在后台 **分类管理** 中可视化新增、编辑标题、拖动/↑↓排序后保存，也可手工编辑该 JSON。空分类只登记在 `category-titles.json`，前台仅展示已有图标的分类。`public/db.json` 由 `scripts/scan-icons.js` 按该顺序自动生成并提交，不要手工编辑。
 - **隐藏分类（仅登录可见）**由根目录 `category-visibility.json` 控制：`{ "hidden": ["分类文件夹名"] }`，由后台分类管理的隐藏开关维护并写入运行配置 `hiddenCategories`。未登录访客的首页分类、图标列表、数量统计、搜索、分类下拉框均排除隐藏分类，隐藏分类的增删也不会触发公开访客的更新提醒；管理员会话需通过 GitHub `/user` 验证 token 有效、返回 login 在白名单 `adminUsers` 中且与本地登录名一致，验证后才显示并带“仅登录可见”标记，退出或验证失败立即隐藏并清除对应筛选。**这只是前台界面隐藏，不是访问控制或加密**：仓库、`public/db.json`、构建产物与 `public/icon/...` 静态资源仍是公开的，知道分类名/直链或查看源码的人仍可访问；真正机密内容不要放进公开仓库或 Pages。
 - 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
-- 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
+- 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key。
 - **发布期图片优化**：`npm run build` 的最后一步（`scripts/optimize-images.js`，依赖 `sharp`）只处理 `dist/icon/` 里超过 120KB 或最长边大于 1024 的 PNG/JPEG：最长边缩到 512（不放大）、PNG 调色板量化 + 最高压缩、JPEG 使用 mozjpeg，只有更小时才替换发布副本；SVG / ICO 不处理，仓库原图不改。当前 30 张图从约 46.6MB 降到约 1.7MB，`dist/icon` 约 7.7MB（主仓 `public/icon` 仍约 53MB）。需要全尺寸原图时直接从 `main` 的 `public/icon/` 获取。
 
 ## 站内后台 `/admin/`
@@ -151,27 +148,15 @@ public/icon/
 │   ├── lib/runtime-config.mjs     # 运行配置归一化纯函数（有测试）
 │   ├── optimize-images.js         # 发布期图片优化
 │   ├── scan-icons.js              # 图标目录 → public/db.json
-│   ├── simple-watch.js            # 开发监听
 │   └── validate-config.mjs        # 配置校验
 ├── src/
 │   ├── views/index.vue            # 首页（简洁风格、搜索/筛选、直连/CDN 开关、两行式 Footer）
 │   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts / catalogUpdate.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
-│   └── types.ts / siteConfig.ts / main.ts / App.vue
+│   └── types.ts / siteConfig.ts / main.ts
 ├── tests/                         # node:test：后台库（图标上传/删除、favicon、分类新增/排序/隐藏）、运行配置、优化器（51 项）
 ├── config.yml / category-titles.json / category-visibility.json / package.json / vue.config.js
 ```
-
-## 维护说明（相对旧版的主要修复）
-
-- **配置解析**：旧前端手写 YAML 解析把所有值当字符串，`autoRange: false` 会被当成真值；现在构建期用 `js-yaml` 的 Core Schema 解析并生成类型正确的运行配置。旧的 `config:validate` 仍要求已删除的 `authorText/authorUrl` 必然失败，现已复用与后台一致的校验器。
-- **复制链接**：旧实现用 `window.location.href.substr(0, length - 2)` 拼直连地址，对查询串 / 非 `#/` 路径 / 子路径部署都不稳，也没有 URL 编码；现在全部用 `new URL(..., document.baseURI)` + 逐段编码，并有单元/浏览器验证。硬编码在原组件里的 `gw124/IconsHub@Web` CDN 地址移入配置，Fork 自动适配。
-- **交互缺陷**：旧卡片名称区无条件 `window.open(item.course)`，而 `course` 恒为空字符串，点击名称会额外弹出空白标签页并连带复制；新版整张卡片是一个可键盘操作的按钮，只复制链接。旧 `cdnValue` 开关被注释、状态永远为 `true`；新版是可见的直连 / CDN 分段开关并持久化。重复 `:key="item.name"`（`Myicon.png`/`.svg`）改为完整路径 key。
-- **加载与失败态**：加载中显示骨架屏；读取 `db.json` 失败显示错误与“重新加载”（旧实现静默失败并误报“暂未收录”）；图片加载失败显示占位图标。
-- **体积与依赖**：移除未使用的 Element Plus、Vuex、vue-router、vue-class-component、vue-clipboard3 等依赖（主入口 JS+CSS：原始体积约 1.35MB → 约 220KB，gzip 后约 359KB → 约 77KB）；修复 `vue.config.js` 中依赖了未安装的 `url-loader/file-loader` 的覆盖规则与从未安装插件的死 `pwa` 配置；清理不再引用的 `src/assets` 图片与重复的 `scanIconsDynamically/fetchData`。
-- **Service Worker**：注册路径、预缓存路径改为相对当前站点目录，兼容子路径部署；缓存版本升级为 v2 并清理旧缓存，仅处理 GET 同源请求，避免旧缓存长期残留。
-- **部署工作流**：升级 Actions 与 Node 版本、显式声明 `permissions`、补充校验与测试步骤、移除不存在的 `public/config.yml` 等自动提交路径；修复手动输入直接拼进 shell 的注入/引号风险。
-- **数据**：`.ico` 纳入扫描；发布期压缩大图且不修改原图；旧的 `optimize-images.js` 会生成 `.webp` 副本却不被使用、且会被扫描成重复图标，已重写。
 
 ## License
 
