@@ -959,11 +959,18 @@ function renderQueue() {
     const remove = el('button', 'queue-remove', '✕');
     remove.type = 'button'; remove.title = '移出上传队列'; remove.setAttribute('aria-label', `移除 ${item.safeName}`);
     remove.disabled = state.busy;
-    remove.addEventListener('click', () => { state.queue.splice(index, 1); renderQueue(); });
+    remove.addEventListener('click', () => { state.queue.splice(index, 1); renderQueue(); setQueueHint(); });
     row.appendChild(remove);
     host.appendChild(row);
   });
   updateActionButtons();
+}
+
+/** 队列变化时更新按钮旁提示：有新文件待上传时不再残留“上次已发布”的进度文案，避免误以为新文件已经上传。 */
+function setQueueHint() {
+  const progress = $('upload-progress');
+  if (!progress) return;
+  progress.textContent = state.queue.length ? `待上传 ${state.queue.length} 个图标` : '';
 }
 
 function addFiles(fileList) {
@@ -982,6 +989,7 @@ function addFiles(fileList) {
     state.queue.push({ file, originalName: file.name, safeName, kind: iconKind(safeName), size: file.size });
   }
   renderQueue();
+  setQueueHint();
   if (problems.length) showBanner(problems.join('；'), 'warn'); else showBanner('');
 }
 
