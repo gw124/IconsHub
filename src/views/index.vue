@@ -1,9 +1,6 @@
 <template>
   <div class="page">
     <header class="hero">
-      <span class="hero-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity=".5"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity=".5"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-      </span>
       <h1 class="hero-title">{{ config.site.title }}</h1>
       <p v-if="config.site.description" class="hero-desc">{{ config.site.description }}</p>
       <p v-if="loading" class="hero-meta">正在加载图标…</p>
@@ -413,41 +410,23 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 76px 24px 36px;
+  padding: 96px 24px 40px;
   text-align: center;
-}
-
-.hero-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 22px;
-  border-radius: 14px;
-  color: #fff;
-  background: linear-gradient(145deg, #2e2e33 0%, #09090b 100%);
-  box-shadow: 0 8px 20px -6px rgba(24, 24, 27, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-}
-
-.hero-mark svg {
-  width: 24px;
-  height: 24px;
 }
 
 .hero-title {
   font-family: var(--font-header);
-  font-size: clamp(32px, 4.6vw, 46px);
+  font-size: clamp(40px, 6.5vw, 68px);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .hero-desc {
   max-width: 620px;
-  margin-top: 14px;
+  margin-top: 16px;
   font-size: 15px;
   line-height: 1.75;
   color: var(--ink-2);
@@ -1064,14 +1043,7 @@ onBeforeUnmount(() => {
   }
 
   .hero {
-    padding: 54px 16px 28px;
-  }
-
-  .hero-mark {
-    width: 42px;
-    height: 42px;
-    margin-bottom: 18px;
-    border-radius: 13px;
+    padding: 72px 16px 28px;
   }
 
   .hero-desc {
