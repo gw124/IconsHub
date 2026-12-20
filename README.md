@@ -90,7 +90,7 @@ public/icon/
 └── Uncategorized/
 ```
 
-- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、184 个图标**，以后台/目录实际内容为准）。
+- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、186 个图标**，以后台/目录实际内容为准）。
 - 分类顺序与显示标题由根目录 `category-titles.json` 的有序键值控制（键=文件夹名，值=标题）；未登记的分类排在最后。可在后台 **分类管理** 中可视化新增、编辑标题、拖动/↑↓排序后保存，也可手工编辑该 JSON。空分类只登记在 `category-titles.json`，前台仅展示已有图标的分类。`public/db.json` 由 `scripts/scan-icons.js` 按该顺序自动生成并提交，不要手工编辑。
 - 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
 - 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
