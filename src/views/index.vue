@@ -17,7 +17,7 @@
     </header>
 
     <div class="shell controls">
-      <div class="toolbar">
+      <div class="toolbar" :class="{ 'has-update': Boolean(updateInfo) }">
         <label class="search-field">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
           <span class="sr-only">搜索图标</span>
@@ -47,6 +47,17 @@
         </div>
 
         <div class="mode-field">
+          <button
+            v-if="updateInfo"
+            type="button"
+            class="update-chip"
+            :title="`${updateLabel}，点击立即更新图标列表`"
+            :aria-label="updateLabel"
+            @click="applyCatalogUpdate"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
+            <span>{{ updateLabel }}</span>
+          </button>
           <span class="mode-label" id="copy-mode-label">复制线路</span>
           <div class="segmented" role="group" aria-labelledby="copy-mode-label">
             <button type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
@@ -190,10 +201,13 @@ import {
   writeStoredCopyMode,
 } from '../utils/iconUrl';
 import { copyText } from '../utils/clipboard';
+import { catalogSignature, diffCatalogs, type CatalogUpdateInfo } from '../utils/catalogUpdate';
 
 const config = siteConfig;
 const ADMIN_AUTH_KEY = 'iconshub_admin_github_auth_v1';
 const ADMIN_OAUTH_STATE_KEY = 'iconshub_admin_oauth_state_v1';
+/** 图标目录更新检测：仅在页面可见时轮询，不自动刷新打断用户操作 */
+const UPDATE_CHECK_INTERVAL = 60_000;
 
 const rawData = ref<IconMap>({});
 const loading = ref(true);
@@ -205,13 +219,25 @@ const copiedKey = ref('');
 const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
 const adminLoggedIn = ref(false);
+const updateInfo = ref<CatalogUpdateInfo | null>(null);
 const toast = reactive<{ visible: boolean; message: string; type: 'success' | 'error' }>({ visible: false, message: '', type: 'success' });
 
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let updateCheckTimer: ReturnType<typeof setInterval> | undefined;
+let checkingCatalogUpdate = false;
+let currentCatalogSignature = '';
+let pendingCatalog: { data: IconMap; signature: string } | null = null;
 
 const copyrightYear = formatCopyrightYear(config.copyright);
 const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : '直连'));
+const updateLabel = computed(() => {
+  const info = updateInfo.value;
+  if (!info) return '';
+  if (info.added > 0 && info.removed === 0) return `新增 ${info.added} 个图标 · 点击刷新`;
+  if (info.removed > 0 && info.added === 0) return `移除 ${info.removed} 个图标 · 点击刷新`;
+  return '图标库有更新 · 点击刷新';
+});
 
 /** 与旧版一致的名称排序：数字友好、大小写不敏感优先；同名不同扩展名（如 Myicon.png / Myicon.svg）按扩展名稳定排序。 */
 function compareIconNames(a: IconItem, b: IconItem): number {
@@ -229,20 +255,71 @@ function normaliseDb(json: unknown): IconMap {
   return result;
 }
 
+async function fetchCatalog(): Promise<IconMap> {
+  // no-store：绕过浏览器 HTTP 缓存，拿到 GitHub Pages 最新部署的 db.json（只校验目录，不刷新整页）
+  const response = await fetch(new URL('db.json', document.baseURI).href, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return normaliseDb(await response.json());
+}
+
 async function loadIcons(): Promise<void> {
   loading.value = true;
   loadError.value = '';
   try {
-    const response = await fetch(new URL('db.json', document.baseURI).href, { cache: 'no-cache' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    rawData.value = normaliseDb(await response.json());
+    const data = await fetchCatalog();
+    rawData.value = data;
+    currentCatalogSignature = catalogSignature(data);
+    pendingCatalog = null;
+    updateInfo.value = null;
   } catch (error) {
     console.error('读取图标目录失败:', error);
     rawData.value = {};
+    pendingCatalog = null;
+    updateInfo.value = null;
     loadError.value = error instanceof Error ? error.message : String(error);
   } finally {
     loading.value = false;
   }
+}
+
+/**
+ * 后台静默检查新目录：发现新增 / 删除时只显示“点击刷新”提示，不直接替换列表。
+ * 网络失败静默忽略，下一周期或重新回到页面时再试。
+ */
+async function checkCatalogUpdate(): Promise<void> {
+  if (checkingCatalogUpdate || loading.value || loadError.value || document.hidden) return;
+  checkingCatalogUpdate = true;
+  try {
+    const next = await fetchCatalog();
+    const nextSignature = catalogSignature(next);
+    if (nextSignature === currentCatalogSignature) {
+      pendingCatalog = null;
+      updateInfo.value = null;
+      return;
+    }
+    const diff = diffCatalogs(rawData.value, next);
+    pendingCatalog = { data: next, signature: nextSignature };
+    const previous = updateInfo.value;
+    if (!previous || previous.added !== diff.added || previous.removed !== diff.removed) updateInfo.value = diff;
+  } catch {
+    /* 离线或暂时失败：保留已有提醒，下次检查重试 */
+  } finally {
+    checkingCatalogUpdate = false;
+  }
+}
+
+/** 用户点击更新提醒：用已经取回并校验过的新目录原地替换，不整页刷新，不打断当前搜索 / 分类。 */
+function applyCatalogUpdate(): void {
+  const pending = pendingCatalog;
+  if (!pending) return;
+  rawData.value = pending.data;
+  currentCatalogSignature = pending.signature;
+  pendingCatalog = null;
+  updateInfo.value = null;
+  if (selectedCategory.value && !pending.data[selectedCategory.value]) selectedCategory.value = '';
+  copiedKey.value = '';
+  failedKeys.clear();
+  showToast('图标列表已更新');
 }
 
 const categories = computed(() => Object.keys(rawData.value));
@@ -359,9 +436,15 @@ function exitAdmin(): void {
   showToast('已退出管理员登录');
 }
 
+function onVisibilityChange(): void {
+  if (!document.hidden) void checkCatalogUpdate();
+}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('storage', onStorage);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  updateCheckTimer = setInterval(() => { void checkCatalogUpdate(); }, UPDATE_CHECK_INTERVAL);
   onScroll();
   syncAdminAuth();
   void loadIcons();
@@ -370,6 +453,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll);
   window.removeEventListener('storage', onStorage);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
   if (copiedTimer) clearTimeout(copiedTimer);
   if (toastTimer) clearTimeout(toastTimer);
 });
@@ -626,6 +711,47 @@ onBeforeUnmount(() => {
   border-left: 1px solid var(--line-soft);
 }
 
+.update-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 9px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-family: var(--font-global);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: update-in 0.28s ease both;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.update-chip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  transition: transform 0.35s ease;
+}
+
+.update-chip:hover {
+  border-color: #a5b4fc;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.update-chip:hover svg {
+  transform: rotate(120deg);
+}
+
+.update-chip:active {
+  transform: scale(0.97);
+}
+
 .mode-label {
   color: var(--ink-3);
   font-size: 12.5px;
@@ -665,6 +791,7 @@ onBeforeUnmount(() => {
 }
 
 .segment:focus-visible,
+.update-chip:focus-visible,
 .search-clear:focus-visible,
 .state-action:focus-visible,
 .backtop:focus-visible,
@@ -1026,6 +1153,11 @@ onBeforeUnmount(() => {
   100% { opacity: 1; transform: scale(1); }
 }
 
+@keyframes update-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
@@ -1153,6 +1285,25 @@ onBeforeUnmount(() => {
 
   .toast {
     bottom: 24px;
+  }
+}
+
+@media (max-width: 620px) {
+  /* 有更新提醒时单独占一行：提醒在左、线路开关在右，避免挤压分类下拉框 */
+  .toolbar.has-update .mode-field {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .toolbar.has-update .mode-label {
+    display: none;
+  }
+
+  .update-chip {
+    gap: 5px;
+    padding: 5px 10px 5px 8px;
+    font-size: 12px;
   }
 }
 

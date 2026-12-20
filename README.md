@@ -8,6 +8,7 @@
 
 - **简洁的界面**：中性配色、吸顶搜索栏、分类筛选、数字友好的名称排序、原生懒加载与失败占位；桌面 / 平板 / 手机自适应，支持键盘操作与 `prefers-reduced-motion`。
 - **直连 / CDN 开关**：首页工具栏直接切换复制线路，选择保存在浏览器本地；直连地址始终基于当前站点解析（兼容 `user.github.io/IconsHub/` 子路径），CDN 地址默认按当前仓库与发布分支生成 jsDelivr 链接。
+- **图标库更新提醒**：页面可见时每 60 秒静默比对一次 `db.json` 目录指纹（切回标签页也会立即检查）。后台新增 / 移除图标并完成部署后，工具栏“复制线路”前会出现“新增 N 个图标 · 点击刷新”“移除 N 个图标 · 点击刷新”或“图标库有更新 · 点击刷新”的提示；只提醒、不自动刷新打断操作，点击后原地替换列表并保留当前搜索与分类，不重载整页。
 - **Gallery 同款两行式 Footer**：第一行版权 / 站点名 / Powered by Wen；第二行可配置的社交图标链接，以及随登录状态切换的 `Login` / `Settings` / `Exit`。
 - **Gallery 同款站内后台 `/admin/`**：GitHub OAuth 登录后可在线上传图标（拖拽 / 多选、新建分类、同名自动追加序号）、按分类查看并批量删除现有图标，以及修改站点设置、四区域在线字体、页脚社交链接；所有改动一次提交到 GitHub 并自动触发构建发布，支持发布状态反馈与非法输入整体拒绝。
 - **轻量构建**：构建期把 `config.yml` 转成前台运行配置，浏览器不再解析 YAML；构建期图片优化只改发布副本，主仓原图保持不变。
@@ -89,7 +90,7 @@ public/icon/
 └── Uncategorized/
 ```
 
-- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、183 个图标**）。
+- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、184 个图标**，以后台/目录实际内容为准）。
 - 分类顺序与中文标题由 `category-titles.json` 控制；未登记的分类排在最后。`public/db.json` 由 `scripts/scan-icons.js` 自动生成并提交，不要手工编辑。
 - 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
 - 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
@@ -152,7 +153,7 @@ public/icon/
 │   └── validate-config.mjs        # 配置校验
 ├── src/
 │   ├── views/index.vue            # 首页（简洁风格、搜索/筛选、直连/CDN 开关、两行式 Footer）
-│   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts
+│   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts / catalogUpdate.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts / App.vue
 ├── tests/                         # node:test：后台库（含图标上传/删除、favicon 校验）、运行配置、优化器（41 项）
