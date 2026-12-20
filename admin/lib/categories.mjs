@@ -135,3 +135,47 @@ export function reorderCategoryEntry(entries, draggedName, targetName, placeAfte
   next.splice(placeAfter ? target + 1 : target, 0, moved);
   return next;
 }
+
+/* ------------------------------------------------------------------ 分类隐藏（仅界面可见性，不是访问控制） */
+
+export const CATEGORY_VISIBILITY_PATH = 'category-visibility.json';
+
+/** 解析 category-visibility.json：{ "hidden": ["分类文件夹名", ...] }；未知/重复条目宽松去重，类型错误拒绝。 */
+export function parseCategoryVisibility(text) {
+  let raw;
+  try { raw = JSON.parse(String(text)); }
+  catch (error) { throw new Error(`category-visibility.json 不是合法 JSON：${error.message}`); }
+  if (!isPlainObject(raw)) throw new Error('category-visibility.json 顶层必须是对象');
+  if (!Array.isArray(raw.hidden)) throw new Error('category-visibility.json 的 hidden 必须是数组');
+  const hidden = [];
+  const seen = new Set();
+  for (const item of raw.hidden) {
+    if (typeof item !== 'string' || !item.trim()) throw new Error('category-visibility.json 的 hidden 只能包含非空分类名');
+    const name = sanitizeIconCategory(item);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    hidden.push(name);
+  }
+  return hidden;
+}
+
+/** 2 空格缩进 JSON + 末尾换行；只保存当前草稿中开启隐藏的分类，顺序跟随手动分类顺序。 */
+export function serializeCategoryVisibility(hiddenNames) {
+  if (!Array.isArray(hiddenNames)) throw new Error('隐藏分类列表格式无效');
+  const hidden = [];
+  const seen = new Set();
+  for (const item of hiddenNames) {
+    if (typeof item !== 'string' || !item.trim()) throw new Error('隐藏分类名不能为空');
+    const name = sanitizeIconCategory(item);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    hidden.push(name);
+  }
+  return JSON.stringify({ hidden }, null, 2) + '\n';
+}
+
+/** 给分类条目附加 hidden 布尔标记（不修改原数组/原对象）。 */
+export function applyHiddenFlags(entries, hiddenNames = []) {
+  const hidden = new Set(hiddenNames);
+  return (entries || []).map((entry) => ({ ...entry, hidden: hidden.has(entry.name) }));
+}

@@ -653,3 +653,24 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 @media (max-width: 700px) {
   .new-category-grid { grid-template-columns: 1fr; }
 }
+
+
+/* 分类隐藏开关（仅登录可见） */
+.category-order-badge.is-hidden { background: #fef3c7; color: #92400e; }
+.category-options-row { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.56rem; }
+.category-options-row .category-title-field { flex: 1; min-width: 0; margin-top: 0; }
+.category-hidden-toggle { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.48rem; padding: 0.36rem 0.58rem; border: 1px solid #dbe8f5; border-radius: 10px; background: #fff; cursor: pointer; user-select: none; }
+.category-hidden-toggle:hover { border-color: #b9d2ef; background: #f8fbff; }
+.category-hidden-toggle input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.category-hidden-toggle .switch-ui { width: 36px; height: 20px; }
+.category-hidden-toggle .switch-ui::after { top: 3px; left: 3px; width: 14px; height: 14px; }
+.category-hidden-toggle input:checked + .switch-ui { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.category-hidden-toggle input:checked + .switch-ui::after { transform: translateX(16px); }
+.category-hidden-toggle input:focus-visible + .switch-ui { outline: 3px solid rgba(245, 158, 11, 0.32); outline-offset: 2px; }
+.category-hidden-toggle input:disabled + .switch-ui { opacity: 0.5; }
+.category-hidden-copy { font-size: 0.77rem; font-weight: 650; color: #5b4a1f; white-space: nowrap; line-height: 1.4; }
+.category-hidden-toggle:has(input:not(:checked)) .category-hidden-copy { color: #52687f; }
+@media (max-width: 660px) {
+  .category-options-row { align-items: stretch; flex-direction: column; gap: 0.45rem; }
+  .category-hidden-toggle { align-self: flex-start; }
+}

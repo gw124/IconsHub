@@ -39,7 +39,11 @@ import {
   reorderCategoryEntry,
   validateCategoryTitle,
   deriveCategoryFolderFromTitle,
-} from './lib/categories.mjs?v=57605097a767';
+  CATEGORY_VISIBILITY_PATH,
+  parseCategoryVisibility,
+  serializeCategoryVisibility,
+  applyHiddenFlags,
+} from './lib/categories.mjs?v=bf93cc7560bb';
 import {
   CONFIG_FILE_PATH,
   formFromSiteConfig,
@@ -95,6 +99,8 @@ const state = {
   categorySavedEntries: [],
   categorySavedNames: [],
   categorySerializedBaseline: '',
+  categoryHiddenSaved: [],
+  categoryVisibilityBaseline: '',
   categoryDraft: [],
   categoryDraftDirty: false,
   draggingCategory: null,
@@ -168,7 +174,7 @@ function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = f
   const saveButton = $('save-settings-btn');
   if (target === 'categories') {
     if (saveTitle) saveTitle.textContent = '保存分类并发布';
-    if (saveHint) saveHint.textContent = '把新增分类、显示标题与手动顺序写回 category-titles.json，提交后自动重新构建图标库。';
+    if (saveHint) saveHint.textContent = '把分类标题/顺序写回 category-titles.json，隐藏开关写回 category-visibility.json，提交后自动重新构建图标库。';
     if (saveButton) saveButton.textContent = '保存分类并发布';
   } else {
     if (saveTitle) saveTitle.textContent = '保存设置并发布';
@@ -237,6 +243,7 @@ function logout(message = '') {
   state.config = null; state.configText = ''; state.iconData = null;
   state.tree = []; state.categories = []; state.queue = [];
   state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
+  state.categoryHiddenSaved = []; state.categoryVisibilityBaseline = '';
   state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null; state.newCategoryFolderTouched = false;
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
@@ -364,19 +371,23 @@ function checkWriteScope() {
 
 async function loadWorkspace(preferredCategory = null) {
   const token = await getValidToken();
-  const [snapshot, configText, categoryTitlesText] = await Promise.all([
+  const [snapshot, configText, categoryTitlesText, categoryVisibilityText] = await Promise.all([
     getBranchSnapshot(token, REPO.owner, REPO.name, REPO.branch),
     readRepositoryFile(token, REPO.owner, REPO.name, CONFIG_FILE_PATH, REPO.branch),
     readRepositoryFile(token, REPO.owner, REPO.name, CATEGORY_TITLES_PATH, REPO.branch),
+    readRepositoryFile(token, REPO.owner, REPO.name, CATEGORY_VISIBILITY_PATH, REPO.branch),
   ]);
   const config = parseSiteConfig(configText);
-  const savedCategoryEntries = parseCategoryTitles(categoryTitlesText);
+  const savedCategoryTitles = parseCategoryTitles(categoryTitlesText);
+  const savedHidden = parseCategoryVisibility(categoryVisibilityText);
   state.tree = snapshot.entries;
   state.categories = listIconCategoriesFromTree(snapshot.entries);
-  state.categorySavedEntries = savedCategoryEntries;
-  state.categoryDraft = mergeCategoryEntries(savedCategoryEntries, state.categories);
+  state.categorySavedEntries = savedCategoryTitles.map((entry) => ({ ...entry, hidden: savedHidden.includes(entry.name) }));
+  state.categoryHiddenSaved = savedHidden;
+  state.categoryVisibilityBaseline = serializeCategoryVisibility(savedHidden);
+  state.categoryDraft = applyHiddenFlags(mergeCategoryEntries(savedCategoryTitles, state.categories), savedHidden);
   state.categorySavedNames = state.categoryDraft.map((entry) => entry.name);
-  state.categorySerializedBaseline = serializeCategoryTitles(savedCategoryEntries);
+  state.categorySerializedBaseline = serializeCategoryTitles(savedCategoryTitles);
   state.categoryDraftDirty = false;
   state.draggingCategory = null;
   state.configText = configText;
@@ -493,6 +504,11 @@ function renderCategoryManager() {
     top.appendChild(info);
     if (count === 0) top.appendChild(el('span', 'category-order-badge is-empty', '空分类'));
     if (!entry.registered) top.appendChild(el('span', 'category-order-badge is-unregistered', '未登记'));
+    if (entry.hidden) {
+      const hiddenBadge = el('span', 'category-order-badge is-hidden', '仅登录可见');
+      hiddenBadge.title = '此分类已隐藏：未登录访客在首页看不到，管理员登录后可见';
+      top.appendChild(hiddenBadge);
+    }
 
     const controls = el('div', 'order-controls');
     const makeButton = (text, label, locked, handler, danger = false) => {
@@ -524,7 +540,26 @@ function renderCategoryManager() {
       setCategoryStatus('显示标题已修改，点击底部“保存分类并发布”生效。', '');
     });
     field.appendChild(input);
-    item.appendChild(field);
+    const optionsRow = el('div', 'category-options-row');
+    optionsRow.appendChild(field);
+
+    const hiddenToggle = el('label', 'category-hidden-toggle');
+    hiddenToggle.title = '开启后，未登录访客在首页看不到此分类；管理员登录后可见。仅界面隐藏，不是访问控制。';
+    const hiddenCheck = document.createElement('input');
+    hiddenCheck.type = 'checkbox'; hiddenCheck.className = 'category-hidden-check'; hiddenCheck.checked = Boolean(entry.hidden); hiddenCheck.disabled = state.busy;
+    hiddenCheck.setAttribute('aria-label', `隐藏分类 ${entry.name}（仅登录后可见）`);
+    hiddenCheck.addEventListener('change', () => {
+      entry.hidden = hiddenCheck.checked;
+      state.categoryDraftDirty = true;
+      renderCategoryManager();
+      setCategoryStatus(hiddenCheck.checked ? `已设置隐藏分类“${entry.name}”：未登录访客看不到，管理员登录后可见。点击底部按钮保存并发布。` : `已取消隐藏分类“${entry.name}”，点击底部按钮保存并发布。`, '');
+    });
+    const hiddenSwitchUi = el('span', 'switch-ui'); hiddenSwitchUi.setAttribute('aria-hidden', 'true');
+    hiddenToggle.appendChild(hiddenCheck);
+    hiddenToggle.appendChild(hiddenSwitchUi);
+    hiddenToggle.appendChild(el('span', 'category-hidden-copy', '隐藏 · 仅登录后可见'));
+    optionsRow.appendChild(hiddenToggle);
+    item.appendChild(optionsRow);
 
     item.addEventListener('dragover', (event) => {
       if (state.busy || !state.draggingCategory || state.draggingCategory === entry.name) return;
@@ -609,16 +644,12 @@ function removeEmptyCategory(index) {
 
 function resetCategoryDraft() {
   if (state.busy || !state.categoryDraftDirty) return;
-  state.categoryDraft = state.categorySavedEntries.map((entry) => ({ ...entry }));
-  // 保留当前仓库里尚未登记标题的实际文件夹，放在已保存条目之后（与刚加载时一致）
-  const known = new Set(state.categoryDraft.map((entry) => entry.name));
-  for (const category of state.categories) {
-    if (!known.has(category.name)) state.categoryDraft.push({ name: category.name, title: category.name, registered: false });
-  }
+  // 已登记标题按文件顺序在前；尚未登记标题的实际文件夹保留在末尾；隐藏标记恢复为上次保存的 category-visibility.json
+  state.categoryDraft = applyHiddenFlags(mergeCategoryEntries(state.categorySavedEntries, state.categories), state.categoryHiddenSaved);
   state.categoryDraftDirty = false;
   state.draggingCategory = null;
   renderCategoryManager();
-  setCategoryStatus('已恢复为上次保存的分类顺序与标题。', '');
+  setCategoryStatus('已恢复为上次保存的分类顺序、显示标题与隐藏设置。', '');
 }
 
 function fillSettingsForm() {
@@ -1243,11 +1274,19 @@ async function handleSaveSettings(event) {
     }
     let categoriesChanged = false;
     if (state.categoryDraftDirty) {
+      let categoryFilesChanged = false;
       const categoryText = serializeCategoryTitles(state.categoryDraft);
       if (categoryText !== state.categorySerializedBaseline) {
         files.push({ path: CATEGORY_TITLES_PATH, base64: encodeBase64Utf8(categoryText) });
-        categoriesChanged = true;
+        categoriesChanged = true; categoryFilesChanged = true;
       }
+      // 隐藏开关单独存放在 category-visibility.json：只切换隐藏时不会重写标题/顺序，也不会动 config.yml
+      const visibilityText = serializeCategoryVisibility(state.categoryDraft.filter((entry) => entry.hidden).map((entry) => entry.name));
+      if (visibilityText !== state.categoryVisibilityBaseline) {
+        files.push({ path: CATEGORY_VISIBILITY_PATH, base64: encodeBase64Utf8(visibilityText) });
+        categoriesChanged = true; categoryFilesChanged = true;
+      }
+      if (!categoryFilesChanged) { state.categoryDraftDirty = false; updateActionButtons(); }
     }
     if (!files.length) {
       progress.textContent = state.activeTab === 'categories' ? '分类设置没有变化' : '设置没有变化';
@@ -1270,7 +1309,7 @@ async function handleSaveSettings(event) {
   setBusy(true);
   try {
     if (savingWhat === 'both') progress.textContent = `正在保存设置与分类到 ${REPO.branch} 分支…`;
-    else if (savingWhat === 'categories') progress.textContent = `正在保存分类设置到 ${REPO.branch} 分支 ${CATEGORY_TITLES_PATH}…`;
+    else if (savingWhat === 'categories') progress.textContent = `正在保存分类设置到 ${REPO.branch} 分支 ${files.map((file) => file.path).join('、')}…`;
     else progress.textContent = `正在保存设置到 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}…`;
     const result = await publishCommit({
       token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch, message, files,
