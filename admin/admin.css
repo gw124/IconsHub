@@ -78,7 +78,10 @@ p { margin-top: 0; }
 .brand-mark svg { width: 25px; height: 25px; }
 .brand-copy strong { display: block; font-size: 1.08rem; letter-spacing: 0.02em; }
 .brand-copy small { display: block; color: #9fb4cc; font-size: 0.78rem; margin-top: 1px; }
+.topbar-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.75rem; }
 .user-area { display: flex; align-items: center; gap: 0.8rem; font-size: 0.9rem; }
+.btn-home { text-decoration: none; }
+.btn-home svg { width: 15px; height: 15px; flex: none; }
 .user-chip {
   display: flex;
   align-items: center;
@@ -478,8 +481,9 @@ select.font-control { cursor: pointer; }
   .footer-edit-name { max-width: 190px; }
 }
 @media (max-width: 660px) {
-  .topbar { flex-direction: column; align-items: flex-start; padding: 0.8rem 1rem; }
-  .user-area { width: 100%; justify-content: space-between; }
+  .topbar { flex-direction: column; align-items: flex-start; gap: 0.65rem; padding: 0.8rem 1rem; }
+  .topbar-actions { width: 100%; justify-content: space-between; gap: 0.6rem; }
+  .topbar-actions .user-area { width: auto; justify-content: flex-end; flex-wrap: wrap; }
   .page { width: calc(100% - 1rem); margin-top: 0.8rem; }
   .card, .form-card { padding: 1.1rem; border-radius: 16px; }
   .admin-tabs { border-radius: 15px; padding: 0.35rem; margin-bottom: 0.9rem; }
