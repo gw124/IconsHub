@@ -985,6 +985,12 @@
       "course": ""
     },
     {
+      "name": "樂_ICO",
+      "type": "ico",
+      "ext": ".ico",
+      "course": ""
+    },
+    {
       "name": "樂_圆",
       "type": "png",
       "ext": ".png",
