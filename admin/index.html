@@ -85,7 +85,7 @@
                         <div class="form-row" id="new-category-row" hidden>
                             <label for="new-category-name">新分类文件夹名</label>
                             <input id="new-category-name" type="text" maxlength="80" placeholder="例如：Self-Hosted Services">
-                            <small class="muted">文件夹名即分类键。未在 <code>category-titles.json</code> 登记的新分类会自动排在最后，并直接使用文件夹名作为标题。</small>
+                            <small class="muted">文件夹名即分类键，也直接作为前台默认标题（例如填 <code>xxxxx - 新分类</code> 会原样显示）；未登记的新分类排在最后。想使用独立标题（文件夹名 <code>xxxxx</code>、显示标题 <code>xxxxx - 新分类</code>），建议先到「分类管理」新增再回来上传。</small>
                         </div>
                         <label id="drop-zone" class="drop-zone" for="file-input">
                             <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
@@ -282,6 +282,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=bd8b59acd3a6"></script>
+    <script type="module" src="./admin.mjs?v=c726110eea80"></script>
 </body>
 </html>
