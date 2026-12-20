@@ -493,6 +493,12 @@
       "course": ""
     },
     {
+      "name": "Ubuntu",
+      "type": "png",
+      "ext": ".png",
+      "course": ""
+    },
+    {
       "name": "Vscode",
       "type": "png",
       "ext": ".png",
