@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
 
 .shell {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -681,14 +681,14 @@ onBeforeUnmount(() => {
 }
 
 .category + .category {
-  margin-top: 36px;
+  margin-top: 40px;
 }
 
 .category-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   padding: 0 4px;
 }
 
@@ -727,8 +727,8 @@ onBeforeUnmount(() => {
 
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px 4px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px 8px;
 }
 
 .icon-card {
@@ -738,9 +738,9 @@ onBeforeUnmount(() => {
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 16px 6px 12px;
+  padding: 20px 8px 14px;
   border: 1px solid transparent;
-  border-radius: 16px;
+  border-radius: 18px;
   background: transparent;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
@@ -751,22 +751,22 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
+  width: 88px;
+  height: 88px;
   margin-bottom: 10px;
 }
 
 .icon-visual img {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
+  width: 80px;
+  height: 80px;
+  border-radius: 18px;
   object-fit: contain;
   transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 .icon-fallback {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   color: var(--ink-4);
 }
 
@@ -776,7 +776,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   color: var(--ink-2);
   font-family: var(--font-cards);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -786,13 +786,13 @@ onBeforeUnmount(() => {
 
 .copied-badge {
   position: absolute;
-  top: 9px;
-  right: 9px;
+  top: 12px;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--ink);
   color: #fff;
@@ -801,8 +801,8 @@ onBeforeUnmount(() => {
 }
 
 .copied-badge svg {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
 
 .icon-card.is-copied {
@@ -844,15 +844,15 @@ onBeforeUnmount(() => {
 
 .skeleton-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px 4px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px 8px;
 }
 
 .skeleton-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 16px 6px 12px;
+  padding: 20px 8px 14px;
 }
 
 .skeleton-icon,
@@ -864,15 +864,15 @@ onBeforeUnmount(() => {
 }
 
 .skeleton-icon {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 14px;
-  border-radius: 14px;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 16px;
+  border-radius: 18px;
 }
 
 .skeleton-name {
-  width: 54px;
-  height: 9px;
+  width: 64px;
+  height: 10px;
   border-radius: 999px;
 }
 
@@ -1096,32 +1096,54 @@ onBeforeUnmount(() => {
   }
 
   .category + .category {
-    margin-top: 30px;
+    margin-top: 32px;
   }
 
   .icon-grid,
   .skeleton-grid {
-    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-    gap: 4px 2px;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px 6px;
   }
 
   .icon-card {
-    padding: 14px 4px 10px;
+    padding: 18px 6px 12px;
+    border-radius: 16px;
+  }
+
+  .skeleton-card {
+    padding: 18px 6px 12px;
   }
 
   .icon-visual {
-    width: 58px;
-    height: 58px;
+    width: 82px;
+    height: 82px;
   }
 
   .icon-visual img {
-    width: 54px;
-    height: 54px;
+    width: 76px;
+    height: 76px;
+    border-radius: 17px;
+  }
+
+  .icon-name {
+    font-size: 13px;
+  }
+
+  .skeleton-icon {
+    width: 76px;
+    height: 76px;
+    margin-bottom: 15px;
+    border-radius: 17px;
+  }
+
+  .skeleton-name {
+    width: 60px;
+    height: 10px;
   }
 
   .copied-badge {
-    top: 7px;
-    right: 7px;
+    top: 9px;
+    right: 9px;
   }
 
   .backtop {
@@ -1165,6 +1187,20 @@ onBeforeUnmount(() => {
   .segment {
     min-width: 46px;
     padding: 6px 9px;
+  }
+}
+
+/* 超窄屏仍保持三列，图标略缩但不换行溢出 */
+@media (max-width: 340px) {
+  .icon-grid,
+  .skeleton-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 6px 4px;
+  }
+
+  .icon-card,
+  .skeleton-card {
+    padding: 16px 4px 10px;
   }
 }
 </style>
