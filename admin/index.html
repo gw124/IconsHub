@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>IconsHub 管理后台</title>
-    <link rel="stylesheet" href="./admin.css?v=f430b15c70ce">
+    <link rel="stylesheet" href="./admin.css?v=45661bdd465b">
 </head>
 <body>
     <header class="topbar">
@@ -194,8 +194,16 @@
                             </div>
                         </section>
                         <section class="card form-card">
-                            <div class="card-heading"><h3>图标复制线路</h3><p>首页的“直连 / CDN”开关决定点击图标时复制的地址：直连使用当前站点域名，CDN 使用加速地址。访客手动切换后会记住自己的选择，这里只设置首次访问的默认值。</p></div>
-                            <div class="settings-grid settings-grid-basic">
+                            <div class="card-heading"><h3>图标复制线路</h3><p>首页的“直连 / CDN”开关决定点击图标时复制的地址：直连使用当前站点域名，CDN 使用加速地址。访客手动切换后会记住自己的选择，默认线路只决定首次访问的初始选择。</p></div>
+                            <div class="cdn-toggle-row">
+                                <label class="switch-row" for="setting-cdn-enabled">
+                                    <input id="setting-cdn-enabled" type="checkbox" checked>
+                                    <span class="switch-ui" aria-hidden="true"></span>
+                                    <span class="switch-copy"><strong>启用 CDN 线路</strong><small>关闭后首页只允许直连：隐藏 CDN 切换、强制使用直连地址，并忽略访客之前保存的 CDN 偏好。Docker / 自建静态站点建议关闭。</small></span>
+                                </label>
+                                <span id="cdn-state-pill" class="cdn-state-pill">CDN 已启用</span>
+                            </div>
+                            <div class="settings-grid settings-grid-basic" id="cdn-settings-block">
                                 <div class="form-row">
                                     <label for="setting-cdn-mode">默认复制线路</label>
                                     <select id="setting-cdn-mode">
@@ -206,7 +214,7 @@
                                 <div class="form-row">
                                     <label for="setting-cdn-base">CDN 基地址</label>
                                     <input id="setting-cdn-base" type="text" maxlength="2048" placeholder="留空自动使用 jsDelivr（当前仓库 + 发布分支）" autocomplete="off" spellcheck="false">
-                                    <small class="muted">填写时末尾不要带 /，例如 <code>https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon</code>；留空则按当前仓库与 <code>deployment.branch</code> 自动生成。</small>
+                                    <small class="muted">仅在启用 CDN 时生效。填写时末尾不要带 /，例如 <code>https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon</code>；留空则按当前仓库与 <code>deployment.branch</code> 自动生成。关闭 CDN 时保留已填地址，重新启用即可恢复。</small>
                                 </div>
                             </div>
                         </section>
@@ -289,6 +297,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=ef1b686f07a4"></script>
+    <script type="module" src="./admin.mjs?v=2dfbd7629d3f"></script>
 </body>
 </html>
