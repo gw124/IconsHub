@@ -8,6 +8,7 @@ import {
   parseSiteConfig,
   serializeSiteConfig,
   validateFooterLink,
+  validateFaviconUrl,
   validateStartYear,
   validateCdnBaseUrl,
   validateCopyMode,
@@ -42,6 +43,7 @@ test('读取现有 config.yml 为表单，得到站点信息、默认线路与�
   const form = formFromSiteConfig(repoConfig);
   assert.equal(form.title, 'Icons Hub');
   assert.equal(form.description, repoConfig.site.description);
+  assert.equal(form.favicon, '');
   assert.equal(form.footer, 'ICONS.GW124.COM');
   assert.equal(form.footerLink, 'https://github.com/GWen124/IconsHub');
   assert.equal(form.startYear, '2025');
@@ -131,4 +133,40 @@ test('表单校验：空标题、控制字符、危险链接、非法年份、�
   // 表单里 footerSocial / fonts 的非法值沿用它俩自己的校验错误
   assert.throws(() => applySiteSettings(repoConfig, { ...form, footerSocial: { secondLineEnabled: true, links: [{ name: 'X', url: 'javascript:1', icon: 'Link', enabled: true }] } }), /URL 只允许/);
   assert.throws(() => applySiteSettings(repoConfig, { ...form, fonts: { header: { fontA: 'x; y', fontB: 'Inter' }, cards: {}, global: {}, footer: {} } }), /字体|格式无效/);
+});
+
+test('网页标签图标（favicon）链接：支持 http(s)、协议相对与站内相对路径，拒绝脚本/数据协议、凭据与危险字符', () => {
+  assert.equal(validateFaviconUrl(''), '');
+  assert.equal(validateFaviconUrl('   '), '');
+  assert.equal(validateFaviconUrl('https://cdn.example.com/tab.png'), 'https://cdn.example.com/tab.png');
+  assert.equal(validateFaviconUrl('http://example.com/favicon.ico?v=2'), 'http://example.com/favicon.ico?v=2');
+  assert.equal(validateFaviconUrl('//cdn.example.com/a.ico'), 'https://cdn.example.com/a.ico');
+  assert.equal(validateFaviconUrl('https://例子.测试/图标.svg'), 'https://xn--fsqu00a.xn--0zwm56d/%E5%9B%BE%E6%A0%87.svg');
+  for (const relative of ['./favicon.ico', '/assets/icon.svg', 'assets/图标库.ico', 'favicon.ico', './icons/tab.png?x=1']) {
+    assert.equal(validateFaviconUrl(relative), relative, relative);
+  }
+  for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AAA', 'ftp://example.com/a.ico', 'blob:https://x/y', 'https://user:pass@example.com/a.ico', '//', 'a b.png', 'a"b.ico', "a'b.ico", 'a<b.ico', 'a>b.ico', 'a`b.ico', 'a\\b.ico', '../outside.ico', 'assets/../../outside.ico', '?v=1', '#icon']) {
+    assert.throws(() => validateFaviconUrl(bad), /网页标签图标/, bad);
+  }
+  assert.throws(() => validateFaviconUrl('https://example.com/' + 'a'.repeat(2050)), /不能超过 2048/);
+});
+
+test('favicon 设置读写：保存规范化到 site.favicon，留空删除恢复默认，旧调用未提供时保留原值', () => {
+  const withIcon = { ...repoConfig, site: { ...repoConfig.site, favicon: 'https://cdn.example.com/tab.png' } };
+  const form = formFromSiteConfig(withIcon);
+  assert.equal(form.favicon, 'https://cdn.example.com/tab.png');
+  const saved = applySiteSettings(withIcon, { ...form, favicon: ' //cdn.example.com/new.ico ' });
+  assert.equal(saved.site.favicon, 'https://cdn.example.com/new.ico');
+  assert.equal(saved.site.title, withIcon.site.title);
+  assert.equal(saved.site.description, withIcon.site.description);
+  // 留空即删除该字段，前台回退站点默认 favicon.ico
+  const cleared = applySiteSettings(saved, { ...form, favicon: '   ' });
+  assert.equal('favicon' in cleared.site, false);
+  // 旧表单未包含 favicon 字段时不应误删已有设置
+  const { favicon: omitted, ...legacyForm } = form;
+  assert.equal('favicon' in applySiteSettings(withIcon, legacyForm).site, true);
+  assert.equal(applySiteSettings(withIcon, legacyForm).site.favicon, 'https://cdn.example.com/tab.png');
+  assert.throws(() => applySiteSettings(withIcon, { ...form, favicon: 'javascript:alert(1)' }), /网页标签图标/);
+  // 手工配置了非法值时表单原样显示便于修正，构建运行配置会安全回退默认
+  assert.equal(formFromSiteConfig({ ...repoConfig, site: { ...repoConfig.site, favicon: 'javascript:bad' } }).favicon, 'javascript:bad');
 });

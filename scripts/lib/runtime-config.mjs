@@ -15,7 +15,7 @@ import {
   siteFontsFromConfig,
 } from '../../admin/lib/font-settings.mjs';
 import { footerSocialFromConfig, validateFooterSocial } from '../../admin/lib/footer-settings.mjs';
-import { validateFooterLink, validateCdnBaseUrl, COPY_MODES, DEFAULT_COPY_MODE } from '../../admin/lib/settings.mjs';
+import { validateFooterLink, validateCdnBaseUrl, validateFaviconUrl, COPY_MODES, DEFAULT_COPY_MODE } from '../../admin/lib/settings.mjs';
 
 export const DEFAULT_REPO = 'gw124/IconsHub';
 export const RUNTIME_ADMIN_ENV = Object.freeze({
@@ -172,11 +172,15 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
 
   let websiteUrl = '#';
   try { websiteUrl = validateFooterLink(footer.websiteUrl ?? ''); } catch { websiteUrl = '#'; }
+  // favicon 留空表示使用站点自带 favicon.ico；手工写错的值忽略并回退默认，不影响前台其它配置
+  let favicon = '';
+  try { favicon = validateFaviconUrl(site.favicon ?? ''); } catch { favicon = ''; }
 
   return {
     site: {
       title: text(site.title) || 'Icons Hub',
       description: text(site.description),
+      favicon,
     },
     copyright: normaliseCopyright(config.copyright),
     footer: {

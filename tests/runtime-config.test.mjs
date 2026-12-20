@@ -22,7 +22,7 @@ const categoryTitles = JSON.parse(fs.readFileSync(new URL('../category-titles.js
 
 test('真实 config.yml 生成的默认运行配置：站点信息、版权、页脚链接与图标内联', () => {
   const runtime = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles });
-  assert.deepEqual(runtime.site, { title: 'Icons Hub', description: repoConfig.site.description });
+  assert.deepEqual(runtime.site, { title: 'Icons Hub', description: repoConfig.site.description, favicon: '' });
   assert.deepEqual(runtime.copyright, { startYear: 2025, autoRange: true });
   assert.deepEqual(runtime.footer, { websiteText: 'ICONS.GW124.COM', websiteUrl: 'https://github.com/GWen124/IconsHub' });
   assert.deepEqual(runtime.footerLinks.map((x) => x.name), ['Github', 'Blog', 'Email']);
@@ -132,4 +132,16 @@ test('仓库当前的 config.yml 可生成结构完整的运行配置（不锁�
   assert.ok(Array.isArray(runtime.footerLinks));
   assert.ok(runtime.fonts.variables.header.includes('PingFang SC'));
   assert.equal(typeof runtime.categoryTitles.Common, 'string');
+});
+
+test('运行配置传递 favicon 链接：远程地址规范化、相对路径保留、手工非法值回退默认空字符串', () => {
+  const withFavicon = (favicon) => buildSiteRuntimeConfig({ ...repoConfig, site: { ...repoConfig.site, favicon } }, { iconData });
+  assert.equal(withFavicon('https://cdn.example.com/tab.png').site.favicon, 'https://cdn.example.com/tab.png');
+  assert.equal(withFavicon('//cdn.example.com/tab.ico').site.favicon, 'https://cdn.example.com/tab.ico');
+  assert.equal(withFavicon('./brand/favicon.svg').site.favicon, './brand/favicon.svg');
+  assert.equal(withFavicon('/favicon.png').site.favicon, '/favicon.png');
+  assert.equal(withFavicon('javascript:alert(1)').site.favicon, '');
+  assert.equal(withFavicon('data:image/png;base64,AAAA').site.favicon, '');
+  assert.equal(withFavicon('   ').site.favicon, '');
+  assert.equal(typeof buildSiteRuntimeConfig(liveConfig, { iconData }).site.favicon, 'string');
 });

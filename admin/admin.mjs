@@ -375,6 +375,7 @@ function fillSettingsForm() {
   const form = formFromSiteConfig(state.config || {});
   $('setting-title').value = form.title;
   $('setting-description').value = form.description;
+  $('setting-favicon').value = form.favicon;
   $('setting-footer').value = form.footer;
   $('setting-footer-link').value = form.footerLink;
   $('setting-start-date').value = form.startYear;
@@ -917,6 +918,7 @@ function collectSettingsForm() {
   return {
     title: $('setting-title').value,
     description: $('setting-description').value,
+    favicon: $('setting-favicon').value,
     footer: $('setting-footer').value,
     footerLink: $('setting-footer-link').value,
     startYear: $('setting-start-date').value.trim(),

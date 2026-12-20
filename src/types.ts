@@ -1,6 +1,6 @@
 /** 前台运行配置（由 scripts/build-runtime-config.mjs 在构建期写入 src/generated/site-config.json）。 */
 export interface SiteRuntimeConfig {
-  site: { title: string; description: string };
+  site: { title: string; description: string; favicon: string };
   copyright: { startYear: number | null; autoRange: boolean };
   footer: { websiteText: string; websiteUrl: string };
   footerLinks: FooterLink[];

@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { siteConfig } from './siteConfig';
 import { applyRuntimeFonts } from './utils/fonts';
+import { applyFavicon } from './utils/favicon';
 import './styles/base.css';
 import './styles/footer.css';
 
@@ -15,6 +16,8 @@ if (!meta) {
 }
 meta.content = siteConfig.site.description;
 applyRuntimeFonts(siteConfig.fonts);
+// 网页标签页 / 书签图标：后台“站点设置”里的 favicon 链接；留空回退站点默认 favicon.ico
+applyFavicon(siteConfig.site.favicon);
 
 createApp(App).mount('#app');
 

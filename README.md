@@ -47,6 +47,7 @@ npm test
 site:
   title: "Icons Hub"                 # 首页标题、浏览器标签页标题
   description: "..."                 # 首页描述 / meta description
+  favicon: ""                        # 可选：浏览器标签页 / 书签图标链接；留空使用站点自带 favicon.ico
 deployment:
   branch: "Web"                      # GitHub Pages 发布分支，也是默认 CDN 路径里的分支
   domain: "icons.gw124.com"          # 自定义域名（CNAME）
@@ -73,6 +74,7 @@ cdn:
 
 - **CDN 自动地址**：`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon`。仓库坐标优先取 `ICONSHUB_ADMIN_REPO`、其次 `GITHUB_REPOSITORY`、再其次 `package.json` 的 `repository`，最后回退 `gw124/IconsHub`。Fork 后无需改代码。
 - **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
+- **网页标签图标（favicon）**：`site.favicon` 可填 `https://` 图片直链（ICO / PNG / SVG 等）、协议相对 `//cdn.example.com/icon.png`（保存时规范化为 https），或 `./`、`/` 开头的站内路径；留空删除该字段并恢复站点自带 `favicon.ico`。后台保存时拒绝 `javascript:` / `data:` 等协议、账号密码、引号/尖括号/空格/反斜杠与越级 `..`；前台启动时更新 `<link rel="icon">`，相对路径基于当前站点地址解析。
 - **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
 - 旧的 `public/config.yml`、`public/category-titles.json` 副本已移除，避免与根目录源文件不同步。
 
@@ -100,7 +102,7 @@ public/icon/
 | 分区 | 功能 |
 | --- | --- |
 | 上传图标 | 选择已有分类或新建分类；点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名与大小，可逐个移除后点击“上传并发布”。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
-| 站点设置 | 网站标题、网站描述、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
+| 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
 | 页脚 | 第二行公开链接总开关、每项显示 / 隐藏、上移 / 下移、删除、新增（最多 50）、224 个 xicon 图标选择器（支持中文别名搜索） |
 | 图标管理 | 按分类展开查看 `public/icon/` 中已有图标（文件名、格式、大小），逐项勾选或跨分类全选，再批量删除所选图标；删除前二次确认，删除后自动刷新统计与分类列表。 |
@@ -149,10 +151,10 @@ public/icon/
 │   └── validate-config.mjs        # 配置校验
 ├── src/
 │   ├── views/index.vue            # 首页（简洁风格、搜索/筛选、直连/CDN 开关、两行式 Footer）
-│   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts
+│   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts / App.vue
-├── tests/                         # node:test：后台库（含图标上传/删除）、运行配置、优化器（38 项）
+├── tests/                         # node:test：后台库（含图标上传/删除、favicon 校验）、运行配置、优化器（41 项）
 ├── config.yml / category-titles.json / package.json / vue.config.js
 ```
 

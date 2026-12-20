@@ -107,11 +107,11 @@
                 <section id="view-site" class="admin-view" data-view="site" role="tabpanel" aria-labelledby="tab-site" hidden>
                     <div class="section-intro">
                         <span class="section-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.57-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.57V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.88-.34L17 4.2 19.83 7l-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.57 1.03H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg></span>
-                        <div><h2>站点设置</h2><p>修改网站标题与描述、页脚版权信息，以及首页复制链接的默认线路。</p></div>
+                        <div><h2>站点设置</h2><p>修改网站标题与描述、网页标签图标（favicon）、页脚版权信息，以及首页复制链接的默认线路。</p></div>
                     </div>
                     <div class="settings-layout">
                         <section class="card form-card">
-                            <div class="card-heading"><h3>基本信息</h3><p>标题和描述显示在首页顶部，页脚的名称、链接与版权年份显示在 Page Footer 第一行。</p></div>
+                            <div class="card-heading"><h3>基本信息</h3><p>标题和描述显示在首页顶部，网页标签图标显示在浏览器标签页与书签中，页脚的名称、链接与版权年份显示在 Footer 第一行。</p></div>
                             <div class="settings-grid settings-grid-basic">
                                 <div class="form-row">
                                     <label for="setting-title">网站标题</label>
@@ -125,6 +125,11 @@
                                 <div class="form-row field-wide">
                                     <label for="setting-description">网站描述</label>
                                     <textarea id="setting-description" rows="2" maxlength="500" placeholder="一句话说明这个图标库的用途"></textarea>
+                                </div>
+                                <div class="form-row field-wide">
+                                    <label for="setting-favicon">网页标签图标（favicon）链接</label>
+                                    <input id="setting-favicon" type="text" maxlength="2048" placeholder="https://example.com/favicon.ico 或 ./favicon.png（留空使用默认 favicon.ico）" autocomplete="off" spellcheck="false">
+                                    <small class="muted">浏览器标签页、书签栏显示的小图标，建议使用 32×32 或 64×64 的 ICO / PNG / SVG 图片直链，或 <code>./</code>、<code>/</code> 开头的站内路径；留空恢复站点默认 <code>favicon.ico</code>。</small>
                                 </div>
                                 <div class="form-row">
                                     <label for="setting-footer">页脚名称</label>
