@@ -147,3 +147,45 @@ test('findPublishRun 按提交 SHA 精确匹配 main 分支的 push 工作流', 
   const none = await findPublishRun('tok', 'o', 'r', 'main', 'missing', { fetchImpl: async () => jsonResponse({ workflow_runs: [] }) });
   assert.equal(none, null);
 });
+
+test('publishCommit 支持同时上传图标与批量删除：tree 中新文件写入 blob SHA，待删除路径置 null', async () => {
+  const calls = [];
+  let blobSeq = 0;
+  const fetchImpl = async (url, init) => {
+    const path = new URL(url).pathname.replace('/repos/gw124/IconsHub', '');
+    const method = init.method;
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ method, path, body });
+    if (method === 'GET' && path === '/git/ref/heads/main') return jsonResponse({ object: { sha: 'headA' } });
+    if (method === 'GET' && path === '/git/commits/headA') return jsonResponse({ tree: { sha: 'treeA' } });
+    if (method === 'GET' && path === '/git/trees/treeA') return jsonResponse({ tree: [], truncated: false });
+    if (method === 'POST' && path === '/git/blobs') { blobSeq += 1; return jsonResponse({ sha: `blob${blobSeq}` }, 201); }
+    if (method === 'POST' && path === '/git/trees') return jsonResponse({ sha: 'treeB' }, 201);
+    if (method === 'POST' && path === '/git/commits') return jsonResponse({ sha: 'commitB' }, 201);
+    if (method === 'PATCH' && path === '/git/refs/heads/main') return jsonResponse({ object: { sha: 'commitB' } });
+    return jsonResponse({ message: `unexpected ${method} ${path}` }, 500);
+  };
+  const result = await publishCommit({
+    token: 'tok', owner: 'gw124', repo: 'IconsHub', branch: 'main', message: 'Replace icons via IconsHub admin',
+    files: [
+      { path: 'public/icon/Common/我的 图标.png', base64: encodeBase64Utf8('png-data') },
+      { path: 'public/icon/NewCat/icon.svg', base64: encodeBase64Utf8('<svg/>') },
+    ],
+    deletions: ['public/icon/Common/old.png'],
+    fetchImpl,
+  });
+  assert.deepEqual(result, { commitSha: 'commitB', treeSha: 'treeB' });
+  const treeCall = calls.find((call) => call.path === '/git/trees');
+  assert.equal(treeCall.body.base_tree, 'treeA');
+  assert.deepEqual(treeCall.body.tree, [
+    { path: 'public/icon/Common/我的 图标.png', mode: '100644', type: 'blob', sha: 'blob1' },
+    { path: 'public/icon/NewCat/icon.svg', mode: '100644', type: 'blob', sha: 'blob2' },
+    { path: 'public/icon/Common/old.png', mode: '100644', type: 'blob', sha: null },
+  ]);
+  assert.equal(decodeBase64Utf8(calls.find((call) => call.path === '/git/blobs').body.content), 'png-data');
+  // 仅删除文件也允许（files 可为空），但路径必须合法且数量受限
+  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: ['../outside.png'], fetchImpl }), /待删除文件路径无效/);
+  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: ['/abs.png'], fetchImpl }), /待删除文件路径无效/);
+  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: [], deletions: Array.from({ length: 21 }, (_, i) => `public/icon/Common/${i}.png`), fetchImpl }), /单次最多删除 20 个文件/);
+  await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: Array.from({ length: 21 }, (_, i) => ({ path: `${i}.png`, base64: 'eA==' })), fetchImpl }), /单次最多提交 20 个文件/);
+});

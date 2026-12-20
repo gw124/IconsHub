@@ -13,7 +13,10 @@ import {
 } from '../scripts/lib/runtime-config.mjs';
 import { parseSiteConfig } from '../admin/lib/settings.mjs';
 
-const repoConfig = parseSiteConfig(fs.readFileSync(new URL('../config.yml', import.meta.url), 'utf8'));
+import { SAMPLE_CONFIG_YAML } from './fixtures/sample-config.mjs';
+
+const repoConfig = parseSiteConfig(SAMPLE_CONFIG_YAML);
+const liveConfig = parseSiteConfig(fs.readFileSync(new URL('../config.yml', import.meta.url), 'utf8'));
 const iconData = JSON.parse(fs.readFileSync(new URL('../assets/icons/footer-icons.json', import.meta.url), 'utf8'));
 const categoryTitles = JSON.parse(fs.readFileSync(new URL('../category-titles.json', import.meta.url), 'utf8'));
 
@@ -118,4 +121,15 @@ test('页脚：关闭第二行时不输出链接；未知图标回退 Link；分
   assert.equal(icon, renderFooterIcon('Link', iconData));
   assert.equal(renderFooterIcon('', {}), '');
   assert.deepEqual(normaliseCategoryTitles({ A: '  Alpha ', B: 123, C: '', D: null }), { A: 'Alpha' });
+});
+
+test('仓库当前的 config.yml 可生成结构完整的运行配置（不锁定用户在后台保存过的可变设置）', () => {
+  const runtime = buildSiteRuntimeConfig(liveConfig, { iconData, categoryTitles });
+  assert.equal(typeof runtime.site.title, 'string');
+  assert.ok(runtime.site.title.trim().length > 0);
+  assert.ok(['cdn', 'direct'].includes(runtime.cdn.defaultMode));
+  assert.match(runtime.cdn.baseUrl, /^https?:\/\//);
+  assert.ok(Array.isArray(runtime.footerLinks));
+  assert.ok(runtime.fonts.variables.header.includes('PingFang SC'));
+  assert.equal(typeof runtime.categoryTitles.Common, 'string');
 });

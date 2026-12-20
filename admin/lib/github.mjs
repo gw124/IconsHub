@@ -7,6 +7,9 @@
 
 export const GITHUB_API = 'https://api.github.com';
 
+/** 单次 Git Data API 提交允许携带的文件数（配置 1 个 / 图标单批最多 20 个）。 */
+export const MAX_FILES_PER_COMMIT = 20;
+
 export class GitHubApiError extends Error {
   constructor(message, { status = 0, method = '', path = '', details = null } = {}) {
     super(message);
@@ -135,16 +138,24 @@ export async function readRepositoryFile(token, owner, repo, path, ref, opts = {
 }
 
 /**
- * 通过 Git Data API 一次提交一个或多个文件（当前后台只用于 config.yml）。
+ * 通过 Git Data API 一次提交多个新增文件，并可同时删除已有文件。
+ * 用于：config.yml 设置保存、图标上传（public/icon/<分类>/<文件>）、图标批量删除。
  * 先基于分支最新 tree 创建新 tree 和 commit，再快进更新分支引用；并发更新时自动重试。
- * files: [{ path, base64 }]
+ * files: [{ path, base64 }]；deletions: [path]（在 tree 中把 sha 置为 null）
  */
 export async function publishCommit({
-  token, owner, repo, branch, message, files = [], fetchImpl, onProgress = () => {},
+  token, owner, repo, branch, message, files = [], deletions = [], fetchImpl, onProgress = () => {},
 }) {
   const opts = { fetchImpl };
-  if (!Array.isArray(files) || files.length === 0) throw new Error('没有需要提交的配置变更');
-  if (files.length > 10) throw new Error('单次最多提交 10 个文件');
+  if (!Array.isArray(files) || !Array.isArray(deletions)) throw new Error('提交内容格式无效');
+  if (files.length === 0 && deletions.length === 0) throw new Error('没有需要提交的变更');
+  if (files.length > MAX_FILES_PER_COMMIT) throw new Error(`单次最多提交 ${MAX_FILES_PER_COMMIT} 个文件`);
+  if (deletions.length > MAX_FILES_PER_COMMIT) throw new Error(`单次最多删除 ${MAX_FILES_PER_COMMIT} 个文件`);
+  for (const path of deletions) {
+    if (typeof path !== 'string' || !path || path.startsWith('/') || path.includes('\\') || path.includes('\0') || path.split('/').includes('..')) {
+      throw new Error('待删除文件路径无效');
+    }
+  }
 
   for (let attempt = 1; attempt <= 4; attempt++) {
     const snapshot = await getBranchSnapshot(token, owner, repo, branch, opts);
@@ -161,6 +172,7 @@ export async function publishCommit({
       if (!blob || typeof blob.sha !== 'string') throw new GitHubApiError(`上传 ${file.path} 失败`);
       entries.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
     }
+    for (const path of deletions) entries.push({ path, mode: '100644', type: 'blob', sha: null });
 
     onProgress({ stage: 'tree', text: '生成新的目录树与提交…' });
     const tree = await githubRequest(token, 'POST', `/repos/${owner}/${repo}/git/trees`, {

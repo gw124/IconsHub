@@ -13,11 +13,20 @@ import {
   validateCopyMode,
 } from '../../admin/lib/settings.mjs';
 
-const repoConfigText = fs.readFileSync(new URL('../../config.yml', import.meta.url), 'utf8');
-const repoConfig = parseSiteConfig(repoConfigText);
+import { SAMPLE_CONFIG_YAML } from '../fixtures/sample-config.mjs';
+
+const liveConfigText = fs.readFileSync(new URL('../../config.yml', import.meta.url), 'utf8');
+// 默认模板夹具：测试表单/保存逻辑不受管理员在线上修改 config.yml 的影响
+const repoConfig = parseSiteConfig(SAMPLE_CONFIG_YAML);
 
 test('config.yml 可由 YAML Core Schema 解析，未加引号的日期不会被转成 Date', () => {
   assert.equal(CONFIG_FILE_PATH, 'config.yml');
+  // 真实仓库配置允许被管理员修改：只做结构冒烟检查，不锁定标题/线路/字体等可变值
+  const liveConfig = parseSiteConfig(liveConfigText);
+  assert.equal(typeof liveConfig.site.title, 'string');
+  assert.ok(liveConfig.site.title.length > 0);
+  assert.equal(typeof liveConfig.deployment.branch, 'string');
+  assert.equal(typeof liveConfig.deployment.domain, 'string');
   assert.equal(repoConfig.site.title, 'Icons Hub');
   assert.equal(repoConfig.deployment.branch, 'Web');
   assert.equal(repoConfig.copyright.startDate, '2025-01-01');

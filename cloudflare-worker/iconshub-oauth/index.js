@@ -5,7 +5,7 @@
  * 1. 用服务端保存的 Client Secret 把 GitHub 授权码换成 access token
  * 2. 只允许 ADMIN_USERS 中的 GitHub 用户名登录（个人站点，无注册、无游客）
  * 3. 支持 refresh_token 续期；刷新时同样重新校验管理员身份
- * 4. token 返回给 IconsHub 后台页面，由管理员浏览器调用 GitHub Git Data API 把设置写入 config.yml（默认 main 分支）
+ * 4. token 返回给 IconsHub 后台页面，由管理员浏览器调用 GitHub Git Data API 上传/删除 public/icon/ 下的图标并保存 config.yml（默认 main 分支）
  *
  * 环境变量 / Secret（详见同目录 README.md）：
  * - GITHUB_CLIENT_ID      IconsHub 专用 GitHub OAuth App Client ID（普通变量）
@@ -14,7 +14,7 @@
  *                         例如 https://icons.gw124.com,http://localhost:8000
  * - ADMIN_USERS           允许登录的 GitHub 用户名，英文逗号分隔，例如 GWen124
  *
- * 注意：本 Worker 不保存媒体、不持有 GitHub 写入 token；它只做 OAuth 换票与白名单校验。
+ * 注意：本 Worker 不保存图标或配置、不持有 GitHub 写入 token；它只做 OAuth 换票与白名单校验，上传/删除图标无需改动 Worker。
  * 建议为 IconsHub 单独创建 OAuth App，不要复用 Gallery 或其它站点的 Client Secret。
  */
 

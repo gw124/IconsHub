@@ -9,7 +9,7 @@
 - **简洁的界面**：中性配色、吸顶搜索栏、分类筛选、数字友好的名称排序、原生懒加载与失败占位；桌面 / 平板 / 手机自适应，支持键盘操作与 `prefers-reduced-motion`。
 - **直连 / CDN 开关**：首页工具栏直接切换复制线路，选择保存在浏览器本地；直连地址始终基于当前站点解析（兼容 `user.github.io/IconsHub/` 子路径），CDN 地址默认按当前仓库与发布分支生成 jsDelivr 链接。
 - **Gallery 同款两行式 Footer**：第一行版权 / 站点名 / Powered by Wen；第二行可配置的社交图标链接，以及随登录状态切换的 `Login` / `Settings` / `Exit`。
-- **Gallery 同款站内后台 `/admin/`**：GitHub OAuth 登录后在线修改站点设置、四区域在线字体、页脚社交链接，保存即提交 `config.yml` 并自动触发构建发布；支持发布状态反馈与非法输入整体拒绝。
+- **Gallery 同款站内后台 `/admin/`**：GitHub OAuth 登录后可在线上传图标（拖拽 / 多选、新建分类、同名自动追加序号）、按分类查看并批量删除现有图标，以及修改站点设置、四区域在线字体、页脚社交链接；所有改动一次提交到 GitHub 并自动触发构建发布，支持发布状态反馈与非法输入整体拒绝。
 - **轻量构建**：构建期把 `config.yml` 转成前台运行配置，浏览器不再解析 YAML；构建期图片优化只改发布副本，主仓原图保持不变。
 - **自动化**：push `main` → 校验配置与单元测试 → 扫描图标更新 `public/db.json` → 构建 → 部署到 `Web` 分支。
 
@@ -95,18 +95,22 @@ public/icon/
 
 ## 站内后台 `/admin/`
 
-后台照搬 [Gallery](https://github.com/gw124/Gallery) 的单管理员方案：GitHub OAuth App → Cloudflare Worker 换 token 并校验管理员白名单 → 浏览器持有管理员自己的 token 调用 GitHub Git Data API → 提交 `config.yml` 到 `ICONSHUB_CONTENT_BRANCH`（默认 `main`）→ 原有 `build.yml` 自动重新构建并部署。
+后台照搬 [Gallery](https://github.com/gw124/Gallery) 的单管理员方案：GitHub OAuth App → Cloudflare Worker 换 token 并校验管理员白名单 → 浏览器持有管理员自己的 token 调用 GitHub Git Data API → 把 `config.yml` 或 `public/icon/<分类>/<图标>` 的改动提交到 `ICONSHUB_CONTENT_BRANCH`（默认 `main`）→ 原有 `build.yml` 自动重新构建并部署。
 
-| 分区 | 可编辑内容 |
+| 分区 | 功能 |
 | --- | --- |
+| 上传图标 | 选择已有分类或新建分类；点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名与大小，可逐个移除后点击“上传并发布”。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
 | 站点设置 | 网站标题、网站描述、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
 | 页脚 | 第二行公开链接总开关、每项显示 / 隐藏、上移 / 下移、删除、新增（最多 50）、224 个 xicon 图标选择器（支持中文别名搜索） |
+| 图标管理 | 按分类展开查看 `public/icon/` 中已有图标（文件名、格式、大小），逐项勾选或跨分类全选，再批量删除所选图标；删除前二次确认，删除后自动刷新统计与分类列表。 |
 
-保存行为：
+提交与发布行为：
 
-- 校验失败（如空标题、危险协议 `javascript:`、非法年份、CSS 注入字符）会在页面提示且**不调用任何写接口**；未修改任何设置时提示“设置没有变化”，不产生空提交。
-- 提交后页面轮询 GitHub Actions，与提交 SHA 精确匹配并显示 `正在保存 → 已提交/等待构建 → 已排队 → 正在构建并部署 → 已发布上线`。YAML 写回保留 `deployment` 与未知字段；注释会被 YAML 序列化器移除属正常现象。
+- **设置校验**：校验失败（如空标题、危险协议 `javascript:`、非法年份、CSS 注入字符）会在页面提示且**不调用任何写接口**；未修改任何设置时提示“设置没有变化”，不产生空提交。
+- **上传图标**：非法格式 / 空文件会在加入队列前被忽略并给出原因；读取文件、上传 blob、生成 tree / commit、快进更新分支全程显示进度。新分类名会清理路径分隔符、隐藏目录等，并按 Unicode 长度限制 80；文件名去掉浏览器附带的目录前缀、替换文件系统敏感字符、扩展名统一小写，保留中文、空格、`+`、点。上传只接受 `public/icon/<分类>/<文件>` 这一种仓库路径。新分类未登记到 `category-titles.json` 时仍会正常出现在前台（排在最后、标题使用文件夹名）。
+- **删除图标**：在 Git tree 中把所选路径的 `sha` 置为 `null`，只允许删除当前文件树里真实存在的受支持图标；同时最多删除 20 个。删除会进入 Git 历史，之后仍可从旧提交恢复；分类下最后一个图标被删后该分类自动消失。
+- 所有改动提交后页面轮询 GitHub Actions，与提交 SHA 精确匹配并显示 `已提交/等待构建 → 已排队 → 正在构建并部署 → 已发布上线`。YAML 写回保留 `deployment` 与未知字段；注释会被 YAML 序列化器移除属正常现象。发布成功 / 失败会同时更新“发布状态”卡片与顶部提示。
 - 登录需要一次性配置 OAuth App、Worker 与仓库 Variables，完整步骤见 [cloudflare-worker/iconshub-oauth/README.md](cloudflare-worker/iconshub-oauth/README.md)。未配置时 `/admin/` 安全地显示“尚未完成配置”的提示，前台不显示 `Login`；只配置了 Client ID 或 Worker URL 之一时前台显示 `Login` 但指向 `/admin/` 的配置提示。
 - Footer 登录态读取 `localStorage` 的 `iconshub_admin_github_auth_v1`：未登录显示 `Login`，登录后显示 `Settings` 与 `Exit`，跨标签页通过 `storage` 事件同步；`Exit` 确认后清除本地凭据（与 Gallery 相同的单管理员边界，不是多用户权限系统）。
 
@@ -130,7 +134,7 @@ public/icon/
 ```text
 ├── admin/                         # 静态管理后台源码（原生 ES Modules，无框架依赖）
 │   ├── index.html / admin.css / admin.mjs
-│   ├── lib/                       # github.mjs / settings.mjs / footer-settings.mjs / font-settings.mjs
+│   ├── lib/                       # github.mjs / icons.mjs（上传删除规则）/ settings.mjs / footer-settings.mjs / font-settings.mjs
 │   └── vendor/js-yaml.mjs         # 浏览器端 YAML 解析/序列化（MIT，仅 vendor 此文件）
 ├── assets/icons/footer-icons.json # 与 Gallery 同源的 224 个页脚图标（CC BY 4.0，来源见同目录 README）
 ├── cloudflare-worker/iconshub-oauth/ # GitHub OAuth Worker + 部署说明
@@ -148,7 +152,7 @@ public/icon/
 │   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts / App.vue
-├── tests/                         # node:test：后台库、运行配置、优化器（30 项）
+├── tests/                         # node:test：后台库（含图标上传/删除）、运行配置、优化器（38 项）
 ├── config.yml / category-titles.json / package.json / vue.config.js
 ```
 
