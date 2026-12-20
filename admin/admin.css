@@ -610,3 +610,36 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
   .order-drag-handle { display: none; }
   .album-order-item { cursor: default; }
 }
+
+/* ------------------------------------------------------------------ 分类管理（新增 / 标题编辑 / 手动排序） */
+.category-add-grid { margin-bottom: 0.15rem; }
+.category-add-actions { margin-top: 0.35rem; }
+.category-add-actions #category-add-progress { font-size: 0.82rem; }
+.category-add-actions #category-add-progress.is-error { color: var(--err-text); }
+.category-add-actions #category-add-progress.is-ok { color: var(--ok-text); }
+.category-order-list { grid-template-columns: 1fr; }
+.category-order-item { display: block; padding: 0.72rem 0.82rem 0.78rem; background: linear-gradient(180deg, #fbfdff, #f6faff); }
+.category-order-top { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.category-order-top .order-info { flex: 1; min-width: 0; }
+.category-order-top .order-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.category-order-top .order-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.category-order-item .order-drag-handle { cursor: grab; }
+.category-order-item .order-drag-handle:active { cursor: grabbing; }
+.category-order-item .order-controls .icon-btn { width: 31px; height: 31px; font-size: 0.86rem; }
+.category-order-badge { flex: none; padding: 0.08rem 0.46rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; line-height: 1.45; background: #e6effa; color: #2f5d92; }
+.category-order-badge.is-empty { background: #fff3d6; color: #8a5300; }
+.category-order-badge.is-unregistered { background: #ede9fe; color: #6d28d9; }
+.category-title-field { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.56rem; }
+.category-title-field > span { flex: none; font-size: 0.76rem; font-weight: 650; color: #4a6077; white-space: nowrap; }
+.category-title-field input.category-title-input { flex: 1; min-width: 0; width: auto; padding: 0.46rem 0.62rem; font-size: 0.84rem; background: #fff; }
+.category-order-empty-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.65; }
+@media (max-width: 840px) {
+  .category-add-grid { grid-template-columns: 1fr; }
+  .album-order-head { flex-direction: column; }
+}
+@media (max-width: 660px) {
+  .category-order-top { flex-wrap: wrap; }
+  .category-order-top .order-controls { margin-left: auto; }
+  .category-title-field { align-items: flex-start; flex-direction: column; gap: 0.26rem; }
+  .category-title-field input.category-title-input { width: 100%; }
+}

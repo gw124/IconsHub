@@ -91,7 +91,7 @@ public/icon/
 ```
 
 - 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、184 个图标**，以后台/目录实际内容为准）。
-- 分类顺序与中文标题由 `category-titles.json` 控制；未登记的分类排在最后。`public/db.json` 由 `scripts/scan-icons.js` 自动生成并提交，不要手工编辑。
+- 分类顺序与显示标题由根目录 `category-titles.json` 的有序键值控制（键=文件夹名，值=标题）；未登记的分类排在最后。可在后台 **分类管理** 中可视化新增、编辑标题、拖动/↑↓排序后保存，也可手工编辑该 JSON。空分类只登记在 `category-titles.json`，前台仅展示已有图标的分类。`public/db.json` 由 `scripts/scan-icons.js` 按该顺序自动生成并提交，不要手工编辑。
 - 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
 - 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
 - **发布期图片优化**：`npm run build` 的最后一步（`scripts/optimize-images.js`，依赖 `sharp`）只处理 `dist/icon/` 里超过 120KB 或最长边大于 1024 的 PNG/JPEG：最长边缩到 512（不放大）、PNG 调色板量化 + 最高压缩、JPEG 使用 mozjpeg，只有更小时才替换发布副本；SVG / ICO 不处理，仓库原图不改。当前 30 张图从约 46.6MB 降到约 1.7MB，`dist/icon` 约 7.7MB（主仓 `public/icon` 仍约 53MB）。需要全尺寸原图时直接从 `main` 的 `public/icon/` 获取。
@@ -102,6 +102,7 @@ public/icon/
 
 | 分区 | 功能 |
 | --- | --- |
+| 分类管理 | **新增分类**（分类文件夹名 + 可选显示标题）、**编辑显示标题**、**手动排序**（拖动点阵手柄或 ↑ / ↓）、删除无图标的空分类、恢复已保存顺序。修改先进入草稿，点击底部“保存分类并发布”统一写回 `category-titles.json`；只改分类时不会重写 `config.yml`，同时改了站点设置则一次提交两个文件。保存后新分类立即出现在“上传图标”的分类下拉框中（空分类计数为 0），上传图标并发布后前台按新顺序与标题展示。
 | 上传图标 | 选择已有分类或新建分类；点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名与大小，可逐个移除后点击“上传并发布”。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
 | 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
@@ -138,7 +139,7 @@ public/icon/
 ```text
 ├── admin/                         # 静态管理后台源码（原生 ES Modules，无框架依赖）
 │   ├── index.html / admin.css / admin.mjs
-│   ├── lib/                       # github.mjs / icons.mjs（上传删除规则）/ settings.mjs / footer-settings.mjs / font-settings.mjs
+│   ├── lib/                       # github.mjs / icons.mjs（上传删除）/ categories.mjs（新增与排序）/ settings.mjs / footer-settings.mjs / font-settings.mjs
 │   └── vendor/js-yaml.mjs         # 浏览器端 YAML 解析/序列化（MIT，仅 vendor 此文件）
 ├── assets/icons/footer-icons.json # 与 Gallery 同源的 224 个页脚图标（CC BY 4.0，来源见同目录 README）
 ├── cloudflare-worker/iconshub-oauth/ # GitHub OAuth Worker + 部署说明
@@ -156,7 +157,7 @@ public/icon/
 │   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts / catalogUpdate.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts / App.vue
-├── tests/                         # node:test：后台库（含图标上传/删除、favicon 校验）、运行配置、优化器（41 项）
+├── tests/                         # node:test：后台库（图标上传/删除、favicon、分类新增/排序）、运行配置、优化器（46 项）
 ├── config.yml / category-titles.json / package.json / vue.config.js
 ```
 

@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CATEGORY_TITLES_PATH,
+  MAX_CATEGORY_TITLE_LENGTH,
+  validateCategoryTitle,
+  parseCategoryTitles,
+  mergeCategoryEntries,
+  addCategoryEntry,
+  buildCategoryTitlesObject,
+  serializeCategoryTitles,
+  moveCategoryEntry,
+  reorderCategoryEntry,
+} from '../../admin/lib/categories.mjs';
+
+const SAVED = [
+  { name: 'Common', title: 'Common - 常用', registered: true },
+  { name: 'Empty Slot', title: 'Empty Slot - 预留', registered: true },
+  { name: 'Self-Hosted Services', title: 'Self-Hosted Services - 自建服务', registered: true },
+];
+
+test('解析 category-titles.json：保持键顺序，返回已登记条目，拒绝非法 JSON / 非对象 / 非法标题', () => {
+  assert.equal(CATEGORY_TITLES_PATH, 'category-titles.json');
+  assert.equal(MAX_CATEGORY_TITLE_LENGTH, 120);
+  const entries = parseCategoryTitles('{ "Common": "Common - 常用", "Self-Hosted Services": "Self-Hosted Services - 自建服务" }');
+  assert.deepEqual(entries, [
+    { name: 'Common', title: 'Common - 常用', registered: true },
+    { name: 'Self-Hosted Services', title: 'Self-Hosted Services - 自建服务', registered: true },
+  ]);
+  assert.deepEqual(parseCategoryTitles('{}'), []);
+  assert.deepEqual(parseCategoryTitles('{"  New  ": " 标题 "}'), [{ name: 'New', title: '标题', registered: true }]);
+  for (const bad of ['', '{bad', '[]', '"text"', 'null']) assert.throws(() => parseCategoryTitles(bad), /category-titles\.json/, bad);
+  assert.throws(() => parseCategoryTitles('{"A": 123}'), /必须是字符串/);
+  assert.throws(() => parseCategoryTitles('{"A": ""}'), /显示标题不能为空/);
+  assert.throws(() => parseCategoryTitles('{"A": "x\\u0007y"}'), /非法控制字符/);
+  assert.throws(() => parseCategoryTitles('{".hidden": "Hidden"}'), /分类名/);
+});
+
+test('合并已登记分类与现有图标文件夹：登记顺序优先，空分类保留，未登记的现有分类追加末尾', () => {
+  const actual = [{ name: 'Self-Hosted Services', count: 47 }, { name: 'New Folder', count: 2 }, { name: 'Another Actual', count: 1 }];
+  const merged = mergeCategoryEntries(SAVED, actual);
+  assert.deepEqual(merged, [
+    { name: 'Common', title: 'Common - 常用', registered: true },
+    { name: 'Empty Slot', title: 'Empty Slot - 预留', registered: true },
+    { name: 'Self-Hosted Services', title: 'Self-Hosted Services - 自建服务', registered: true },
+    { name: 'New Folder', title: 'New Folder', registered: false },
+    { name: 'Another Actual', title: 'Another Actual', registered: false },
+  ]);
+  // 返回新对象，不修改草稿输入
+  merged[0].title = 'changed'; assert.equal(SAVED[0].title, 'Common - 常用');
+  assert.deepEqual(mergeCategoryEntries([], actual).map((x) => [x.name, x.registered]), [['Self-Hosted Services', false], ['New Folder', false], ['Another Actual', false]]);
+});
+
+test('新增分类：清理文件夹名、可带显示标题，重名/隐藏目录/非法标题被拒绝', () => {
+  let draft = mergeCategoryEntries(SAVED, [{ name: 'New Folder', count: 2 }]);
+  let result = addCategoryEntry(draft, '  Media / Server  ', '  Media Server - 媒体服务  ');
+  assert.equal(result.registeredExisting, false);
+  assert.deepEqual(result.entry, { name: 'Media _ Server', title: 'Media Server - 媒体服务', registered: true });
+  assert.equal(result.entries.at(-1).name, 'Media _ Server'); assert.equal(draft.length, 4, '不修改原草稿数组');
+  assert.equal(result.entries.length, 5);
+  // 标题留空：新分类标题使用文件夹名
+  result = addCategoryEntry(result.entries, '游戏娱乐', '   ');
+  assert.deepEqual(result.entry, { name: '游戏娱乐', title: '游戏娱乐', registered: true });
+  // 同名已登记分类（大小写不敏感）报错
+  assert.throws(() => addCategoryEntry(result.entries, 'common', '重复'), /已存在/);
+  assert.throws(() => addCategoryEntry(result.entries, 'media _ server', ''), /已存在/);
+  // 同名文件夹已经存在图标但尚未登记：转为已登记，保留真实文件夹名并可设置标题
+  const existing = addCategoryEntry(result.entries, 'new folder', 'New Folder - 新分类');
+  assert.equal(existing.registeredExisting, true);
+  assert.deepEqual(existing.entry, { name: 'New Folder', title: 'New Folder - 新分类', registered: true });
+  assert.equal(existing.entries.find((x) => x.name === 'New Folder').registered, true);
+  assert.equal(existing.entries.filter((x) => x.name.toLowerCase() === 'new folder').length, 1);
+  // 非法输入
+  assert.equal(addCategoryEntry(result.entries, ' a/b ', '').entry.name, 'a_b', '路径分隔符被清理为下划线，不能越级写目录');
+  for (const bad of ['', '   ', '../evil', '.hidden', 'x'.repeat(81)]) assert.throws(() => addCategoryEntry(result.entries, bad, ''), /分类名/, bad);
+  assert.throws(() => addCategoryEntry(result.entries, 'ValidName', '坏\u0007标题'), /非法控制字符/);
+  assert.throws(() => addCategoryEntry(result.entries, 'ValidName', '标'.repeat(121)), /不能超过 120/);
+  assert.equal(validateCategoryTitle('  标题  '), '标题');
+  assert.equal(validateCategoryTitle('题'.repeat(120)).length, 120);
+});
+
+test('保存分类：生成有序 JSON（2 空格缩进 + 换行），所有条目登记并校验，任何非法标题整体拒绝', () => {
+  const entries = [
+    { name: 'Zeta', title: 'Zeta - 最后', registered: true },
+    { name: 'Custom', title: '自定义分类', registered: false },
+    { name: 'Alpha', title: 'Alpha - 第一', registered: true },
+  ];
+  const obj = buildCategoryTitlesObject(entries);
+  assert.deepEqual(Object.keys(obj), ['Zeta', 'Custom', 'Alpha']);
+  assert.deepEqual(obj, { Zeta: 'Zeta - 最后', Custom: '自定义分类', Alpha: 'Alpha - 第一' });
+  const text = serializeCategoryTitles(entries);
+  assert.ok(text.endsWith('}\n'));
+  assert.match(text, /\n  "Zeta": "Zeta - 最后",\n  "Custom": "自定义分类",\n  "Alpha": "Alpha - 第一"\n}\n$/);
+  assert.deepEqual(parseCategoryTitles(text).map((x) => [x.name, x.title]), [['Zeta', 'Zeta - 最后'], ['Custom', '自定义分类'], ['Alpha', 'Alpha - 第一']]);
+  assert.equal(serializeCategoryTitles([]), '{}\n');
+  assert.throws(() => buildCategoryTitlesObject([{ name: 'A', title: 'ok' }, { name: 'a', title: 'dup' }]), /重复/);
+  assert.throws(() => buildCategoryTitlesObject([{ name: 'A', title: '   ' }]), /不能为空/);
+  assert.throws(() => buildCategoryTitlesObject([{ name: 'A', title: 'bad\u0001' }]), /非法控制字符/);
+  assert.throws(() => buildCategoryTitlesObject([{ name: 'A', title: 'x'.repeat(121) }]), /不能超过 120/);
+  assert.throws(() => buildCategoryTitlesObject(null), /格式无效/);
+});
+
+test('手动排序：上移/下移交换，拖拽可放到目标前或后，越界与原数组保持不变', () => {
+  const list = [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }];
+  assert.deepEqual(moveCategoryEntry(list, 0, 1).map((x) => x.name), ['B', 'A', 'C', 'D']);
+  assert.deepEqual(moveCategoryEntry(list, 3, -1).map((x) => x.name), ['A', 'B', 'D', 'C']);
+  assert.equal(moveCategoryEntry(list, 0, -1), list);
+  assert.equal(moveCategoryEntry(list, 3, 1), list);
+  assert.deepEqual(list.map((x) => x.name), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(reorderCategoryEntry(list, 'D', 'A', false).map((x) => x.name), ['D', 'A', 'B', 'C']);
+  assert.deepEqual(reorderCategoryEntry(list, 'A', 'C', true).map((x) => x.name), ['B', 'C', 'A', 'D']);
+  assert.deepEqual(reorderCategoryEntry(list, 'B', 'D', false).map((x) => x.name), ['A', 'C', 'B', 'D']);
+  assert.deepEqual(reorderCategoryEntry(list, 'D', 'A', true).map((x) => x.name), ['A', 'D', 'B', 'C']);
+  assert.equal(reorderCategoryEntry(list, 'A', 'A', false), list);
+  const missing = reorderCategoryEntry(list, 'X', 'A', true); assert.equal(missing, list);
+  assert.deepEqual(list.map((x) => x.name), ['A', 'B', 'C', 'D']);
+});

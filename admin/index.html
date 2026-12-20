@@ -41,6 +41,10 @@
                     <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
                     <span class="tab-copy"><strong>上传图标</strong><small>添加图标 · 发布状态</small></span>
                 </button>
+                <button type="button" class="admin-tab" id="tab-categories" data-admin-tab="categories" role="tab" aria-selected="false" aria-controls="view-categories" tabindex="-1">
+                    <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2h7.8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-9Z"/><path d="M3 10h18"/><path d="M9 14h6"/></svg></span>
+                    <span class="tab-copy"><strong>分类管理</strong><small>新增分类 · 手动排序</small></span>
+                </button>
                 <button type="button" class="admin-tab" id="tab-site" data-admin-tab="site" role="tab" aria-selected="false" aria-controls="view-site" tabindex="-1">
                     <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="10" cy="12" r="2"/></svg></span>
                     <span class="tab-copy"><strong>站点设置</strong><small>标题 · 版权 · 复制线路</small></span>
@@ -110,6 +114,41 @@
             </section>
 
             <form id="settings-form" novalidate>
+                <section id="view-categories" class="admin-view" data-view="categories" role="tabpanel" aria-labelledby="tab-categories" hidden>
+                    <div class="section-intro">
+                        <span class="section-icon teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2h7.8A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-9Z"/><path d="M3 10h18"/><path d="M9 14h6"/></svg></span>
+                        <div><h2>分类管理</h2><p>新增分类、编辑前台显示标题并手动调整分类顺序；修改先保存在草稿中，点击底部“保存分类并发布”统一提交。</p></div>
+                    </div>
+                    <div class="settings-layout">
+                        <section class="card form-card category-add-card">
+                            <div class="card-heading"><h3>新增分类</h3><p>分类文件夹名对应 <code>public/icon/&lt;文件夹名&gt;/</code>。新分类会先登记到 <code>category-titles.json</code>，随后可在“上传图标”里选择它并添加图标；前台只展示已有图标的分类。</p></div>
+                            <div class="settings-grid category-add-grid">
+                                <div class="form-row">
+                                    <label for="category-new-name">分类文件夹名</label>
+                                    <input id="category-new-name" type="text" maxlength="80" placeholder="例如：Media Server" autocomplete="off" spellcheck="false">
+                                    <small class="muted">也是分类的唯一键（最多 80 个字符，不能以点开头；<code>/ \ : * ? " &lt; &gt; |</code> 会被替换为下划线）。</small>
+                                </div>
+                                <div class="form-row">
+                                    <label for="category-new-title">显示标题（可选）</label>
+                                    <input id="category-new-title" type="text" maxlength="120" placeholder="例如：Media Server - 媒体服务" autocomplete="off">
+                                    <small class="muted">显示在首页分类标题与下拉筛选中；留空则使用文件夹名。</small>
+                                </div>
+                            </div>
+                            <div class="actions category-add-actions">
+                                <button type="button" id="add-category-btn" class="btn btn-primary">＋ 新增分类</button>
+                                <span id="category-add-progress" class="muted" aria-live="polite"></span>
+                            </div>
+                        </section>
+                        <section class="card form-card">
+                            <div class="album-order-head">
+                                <div><strong>手动顺序与显示标题</strong><small>从上到下就是前台分类顺序。拖动左侧点阵手柄或使用 ↑ / ↓ 调整；保存后会写入 <code>category-titles.json</code>。空分类会保留在列表中等待上传图标；已有图标的分类需先删除其中的图标才能移除分类。</small></div>
+                                <button type="button" id="reset-category-order" class="btn btn-secondary btn-small">恢复已保存顺序</button>
+                            </div>
+                            <ol id="category-order-list" class="album-order-list category-order-list"></ol>
+                        </section>
+                    </div>
+                </section>
+
                 <section id="view-site" class="admin-view" data-view="site" role="tabpanel" aria-labelledby="tab-site" hidden>
                     <div class="section-intro">
                         <span class="section-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.57-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.57V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.88-.34L17 4.2 19.83 7l-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.57 1.03H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg></span>
@@ -199,7 +238,7 @@
                 </section>
 
                 <div id="settings-save-bar" class="save-bar">
-                    <div class="save-copy"><span class="save-check" aria-hidden="true">✓</span><div><strong>保存设置并发布</strong><small>只把修改写回 config.yml，提交后自动重新构建图标库。</small></div></div>
+                    <div class="save-copy"><span class="save-check" aria-hidden="true">✓</span><div><strong id="save-bar-title">保存设置并发布</strong><small id="save-bar-hint">只把修改写回 config.yml，提交后自动重新构建图标库。</small></div></div>
                     <div class="save-actions"><span id="settings-progress" class="muted" aria-live="polite"></span><button type="submit" id="save-settings-btn" class="btn btn-primary">保存设置并发布</button></div>
                 </div>
             </form>

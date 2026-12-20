@@ -30,6 +30,15 @@ import {
   listIconCategoriesFromTree,
 } from './lib/icons.mjs';
 import {
+  CATEGORY_TITLES_PATH,
+  parseCategoryTitles,
+  mergeCategoryEntries,
+  addCategoryEntry,
+  serializeCategoryTitles,
+  moveCategoryEntry,
+  reorderCategoryEntry,
+} from './lib/categories.mjs';
+import {
   CONFIG_FILE_PATH,
   formFromSiteConfig,
   applySiteSettings,
@@ -81,6 +90,12 @@ const state = {
   configText: '',
   tree: [],
   categories: [],
+  categorySavedEntries: [],
+  categorySavedNames: [],
+  categorySerializedBaseline: '',
+  categoryDraft: [],
+  categoryDraftDirty: false,
+  draggingCategory: null,
   queue: [],
   busy: false,
   pollSeq: 0,
@@ -121,8 +136,8 @@ function errorMessage(error) { return error instanceof Error ? error.message : S
 
 /* ------------------------------------------------------------------ 后台分区导航（上传 / 设置 / 图标管理） */
 
-const ADMIN_TAB_NAMES = ['upload', 'site', 'fonts', 'footer', 'content'];
-const SETTINGS_TAB_NAMES = new Set(['site', 'fonts', 'footer']);
+const ADMIN_TAB_NAMES = ['upload', 'categories', 'site', 'fonts', 'footer', 'content'];
+const SETTINGS_TAB_NAMES = new Set(['categories', 'site', 'fonts', 'footer']);
 
 function readAdminTabFromLocation() {
   const name = decodeURIComponent(String(window.location.hash || '').replace(/^#\/?/, ''));
@@ -145,6 +160,18 @@ function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = f
   });
   const saveBar = $('settings-save-bar');
   if (saveBar) saveBar.hidden = !SETTINGS_TAB_NAMES.has(target);
+  const saveTitle = $('save-bar-title');
+  const saveHint = $('save-bar-hint');
+  const saveButton = $('save-settings-btn');
+  if (target === 'categories') {
+    if (saveTitle) saveTitle.textContent = '保存分类并发布';
+    if (saveHint) saveHint.textContent = '把新增分类、显示标题与手动顺序写回 category-titles.json，提交后自动重新构建图标库。';
+    if (saveButton) saveButton.textContent = '保存分类并发布';
+  } else {
+    if (saveTitle) saveTitle.textContent = '保存设置并发布';
+    if (saveHint) saveHint.textContent = '把站点、字体与页脚修改写回 config.yml，提交后自动重新构建图标库。';
+    if (saveButton) saveButton.textContent = '保存设置并发布';
+  }
   const dashboard = $('dashboard');
   if (dashboard) dashboard.dataset.activeTab = target;
   if (updateHash) {
@@ -206,6 +233,8 @@ function logout(message = '') {
   state.token = null; state.refreshToken = null; state.expiresAt = null; state.scope = ''; state.user = null;
   state.config = null; state.configText = ''; state.iconData = null;
   state.tree = []; state.categories = []; state.queue = [];
+  state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
+  state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null;
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
   const picker = $('icon-picker'); if (picker) picker.hidden = true;
@@ -218,6 +247,8 @@ function logout(message = '') {
   $('upload-queue').textContent = '';
   $('upload-progress').textContent = '';
   $('icon-library').textContent = '';
+  $('category-order-list').textContent = '';
+  $('category-add-progress').textContent = '';
   if (message) showBanner(message, 'warn');
 }
 
@@ -325,17 +356,25 @@ function checkWriteScope() {
   return '';
 }
 
-/* ------------------------------------------------------------------ 读取仓库内容（config.yml + 现有图标树）并刷新后台 */
+/* ------------------------------------------------------------------ 读取仓库内容（config.yml + category-titles.json + 图标树）并刷新后台 */
 
 async function loadWorkspace(preferredCategory = null) {
   const token = await getValidToken();
-  const [snapshot, configText] = await Promise.all([
+  const [snapshot, configText, categoryTitlesText] = await Promise.all([
     getBranchSnapshot(token, REPO.owner, REPO.name, REPO.branch),
     readRepositoryFile(token, REPO.owner, REPO.name, CONFIG_FILE_PATH, REPO.branch),
+    readRepositoryFile(token, REPO.owner, REPO.name, CATEGORY_TITLES_PATH, REPO.branch),
   ]);
   const config = parseSiteConfig(configText);
+  const savedCategoryEntries = parseCategoryTitles(categoryTitlesText);
   state.tree = snapshot.entries;
   state.categories = listIconCategoriesFromTree(snapshot.entries);
+  state.categorySavedEntries = savedCategoryEntries;
+  state.categoryDraft = mergeCategoryEntries(savedCategoryEntries, state.categories);
+  state.categorySavedNames = state.categoryDraft.map((entry) => entry.name);
+  state.categorySerializedBaseline = serializeCategoryTitles(savedCategoryEntries);
+  state.categoryDraftDirty = false;
+  state.draggingCategory = null;
   state.configText = configText;
   state.config = config;
 
@@ -343,32 +382,218 @@ async function loadWorkspace(preferredCategory = null) {
   $('branch-label').textContent = REPO.branch;
   const totalIcons = state.categories.reduce((sum, category) => sum + category.count, 0);
   $('stats-label').textContent = `${state.categories.length} 个分类 · ${totalIcons} 个图标`;
+  $('category-add-progress').textContent = '';
+  $('category-add-progress').className = 'muted';
 
   renderCategorySelect(preferredCategory);
   fillSettingsForm();
   renderLibrary();
   renderQueue();
+  renderCategoryManager();
   updateActionButtons();
 }
 
 function renderCategorySelect(preferredCategory) {
   const select = $('category-select');
   select.textContent = '';
-  for (const category of state.categories) {
-    const option = el('option', '', `${category.name}（${category.count}）`);
-    option.value = category.name;
+  for (const name of state.categorySavedNames) {
+    const count = state.categories.find((category) => category.name === name)?.count || 0;
+    const option = el('option', '', `${name}（${count}）`);
+    option.value = name;
     select.appendChild(option);
   }
   const newOption = el('option', '', '＋ 新建分类…');
   newOption.value = '__new__';
   select.appendChild(newOption);
-  if (preferredCategory && state.categories.some((category) => category.name === preferredCategory)) select.value = preferredCategory;
-  else if (state.categories.length === 0) select.value = '__new__';
+  if (preferredCategory && state.categorySavedNames.includes(preferredCategory)) select.value = preferredCategory;
+  else if (state.categorySavedNames.length === 0) select.value = '__new__';
   syncNewCategoryVisibility();
 }
 
 function syncNewCategoryVisibility() {
   $('new-category-row').hidden = $('category-select').value !== '__new__';
+}
+
+/* ------------------------------------------------------------------ 分类管理：新增分类 / 编辑显示标题 / 手动排序（草稿统一保存） */
+
+function setCategoryStatus(message, type = '') {
+  const box = $('category-add-progress');
+  box.textContent = message;
+  box.className = type ? `muted is-${type}` : 'muted';
+}
+
+function categoryIconCount(name) {
+  return state.categories.find((category) => category.name === name)?.count || 0;
+}
+
+function renderCategoryManager() {
+  const host = $('category-order-list');
+  host.textContent = '';
+  if (!state.categoryDraft.length) {
+    host.appendChild(el('li', 'album-order-empty', '还没有分类，请先在上方新增一个分类。'));
+    updateActionButtons();
+    return;
+  }
+  state.categoryDraft.forEach((entry, index) => {
+    const item = el('li', 'album-order-item category-order-item');
+    item.dataset.categoryName = entry.name;
+    const top = el('div', 'category-order-top');
+
+    const handle = el('span', 'order-drag-handle', '⋮⋮');
+    handle.title = '拖动调整分类顺序';
+    handle.setAttribute('aria-hidden', 'true');
+    handle.draggable = !state.busy;
+    handle.addEventListener('dragstart', (event) => {
+      if (state.busy) { event.preventDefault(); return; }
+      state.draggingCategory = entry.name;
+      item.classList.add('is-dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        try { event.dataTransfer.setData('text/plain', entry.name); } catch { /* ignore */ }
+      }
+    });
+    handle.addEventListener('dragend', () => {
+      state.draggingCategory = null;
+      item.classList.remove('is-dragging', 'drag-over-before', 'drag-over-after');
+    });
+    top.appendChild(handle);
+    top.appendChild(el('span', 'order-rank', String(index + 1).padStart(2, '0')));
+
+    const count = categoryIconCount(entry.name);
+    const info = el('div', 'order-info');
+    const titleText = el('strong', '', entry.title || entry.name);
+    titleText.dataset.categoryTitle = entry.name;
+    info.appendChild(titleText);
+    info.appendChild(el('small', '', `${entry.name} · ${count} 个图标`));
+    top.appendChild(info);
+    if (count === 0) top.appendChild(el('span', 'category-order-badge is-empty', '空分类'));
+    if (!entry.registered) top.appendChild(el('span', 'category-order-badge is-unregistered', '未登记'));
+
+    const controls = el('div', 'order-controls');
+    const makeButton = (text, label, locked, handler, danger = false) => {
+      const button = el('button', `icon-btn${danger ? ' danger' : ''}`, text);
+      button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
+      button.dataset.locked = locked ? '1' : '0'; button.disabled = locked || state.busy;
+      button.addEventListener('click', handler);
+      return button;
+    };
+    controls.appendChild(makeButton('↑', `上移分类 ${entry.name}`, index === 0, () => moveCategory(index, -1)));
+    controls.appendChild(makeButton('↓', `下移分类 ${entry.name}`, index === state.categoryDraft.length - 1, () => moveCategory(index, 1)));
+    const removeLocked = count > 0;
+    controls.appendChild(makeButton('✕', removeLocked ? `分类“${entry.name}”还有 ${count} 个图标，请先到“图标管理”删除这些图标` : `删除空分类 ${entry.name}`, removeLocked, () => removeEmptyCategory(index), true));
+    top.appendChild(controls);
+    item.appendChild(top);
+
+    const field = el('label', 'category-title-field');
+    field.appendChild(el('span', '', '显示标题'));
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'category-title-input'; input.maxLength = 120;
+    input.value = entry.title; input.placeholder = entry.name; input.autocomplete = 'off'; input.spellcheck = false;
+    input.disabled = state.busy;
+    input.setAttribute('aria-label', `分类“${entry.name}”的显示标题`);
+    input.addEventListener('input', () => {
+      entry.title = input.value;
+      state.categoryDraftDirty = true;
+      titleText.textContent = input.value.trim() || entry.name;
+      const reset = $('reset-category-order'); if (reset) reset.disabled = false;
+      setCategoryStatus('显示标题已修改，点击底部“保存分类并发布”生效。', '');
+    });
+    field.appendChild(input);
+    item.appendChild(field);
+
+    item.addEventListener('dragover', (event) => {
+      if (state.busy || !state.draggingCategory || state.draggingCategory === entry.name) return;
+      event.preventDefault();
+      const rect = item.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      item.classList.toggle('drag-over-before', !after);
+      item.classList.toggle('drag-over-after', after);
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    });
+    item.addEventListener('dragleave', () => item.classList.remove('drag-over-before', 'drag-over-after'));
+    item.addEventListener('drop', (event) => {
+      const dragged = state.draggingCategory;
+      if (state.busy || !dragged || dragged === entry.name) return;
+      event.preventDefault();
+      const rect = item.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      state.draggingCategory = null;
+      item.classList.remove('drag-over-before', 'drag-over-after');
+      reorderCategory(dragged, entry.name, after);
+    });
+
+    host.appendChild(item);
+  });
+  updateActionButtons();
+}
+
+function handleAddCategory() {
+  if (state.busy) return;
+  try {
+    const result = addCategoryEntry(state.categoryDraft, $('category-new-name').value, $('category-new-title').value);
+    state.categoryDraft = result.entries;
+    state.categoryDraftDirty = true;
+    $('category-new-name').value = '';
+    $('category-new-title').value = '';
+    renderCategoryManager();
+    if (result.registeredExisting) {
+      setCategoryStatus(`已把现有图标文件夹“${result.entry.name}”登记到分类列表，点击底部按钮保存并发布。`, 'ok');
+    } else {
+      setCategoryStatus(`已新增分类“${result.entry.name}”到草稿；保存后可在“上传图标”中选择并上传图标，前台只展示已有图标的分类。`, 'ok');
+    }
+  } catch (error) {
+    setCategoryStatus(errorMessage(error), 'error');
+    $(String(error.message).includes('标题') ? 'category-new-title' : 'category-new-name').focus();
+  }
+}
+
+function moveCategory(index, offset) {
+  if (state.busy) return;
+  const next = moveCategoryEntry(state.categoryDraft, index, offset);
+  if (next === state.categoryDraft) return;
+  state.categoryDraft = next;
+  state.categoryDraftDirty = true;
+  renderCategoryManager();
+  setCategoryStatus('分类顺序已调整，点击底部“保存分类并发布”生效。', '');
+}
+
+function reorderCategory(draggedName, targetName, placeAfter) {
+  if (state.busy) return;
+  const next = reorderCategoryEntry(state.categoryDraft, draggedName, targetName, placeAfter);
+  if (next === state.categoryDraft) return;
+  state.categoryDraft = next;
+  state.categoryDraftDirty = true;
+  renderCategoryManager();
+  setCategoryStatus('分类顺序已调整，点击底部“保存分类并发布”生效。', '');
+}
+
+function removeEmptyCategory(index) {
+  if (state.busy) return;
+  const entry = state.categoryDraft[index];
+  if (!entry) return;
+  const count = categoryIconCount(entry.name);
+  if (count > 0) {
+    setCategoryStatus(`分类“${entry.name}”还有 ${count} 个图标，请先到“图标管理”删除这些图标后再移除分类。`, 'error');
+    return;
+  }
+  state.categoryDraft = state.categoryDraft.filter((_, i) => i !== index);
+  state.categoryDraftDirty = true;
+  renderCategoryManager();
+  setCategoryStatus(`已从草稿移除空分类“${entry.name}”，点击底部按钮保存后生效。`, '');
+}
+
+function resetCategoryDraft() {
+  if (state.busy || !state.categoryDraftDirty) return;
+  state.categoryDraft = state.categorySavedEntries.map((entry) => ({ ...entry }));
+  // 保留当前仓库里尚未登记标题的实际文件夹，放在已保存条目之后（与刚加载时一致）
+  const known = new Set(state.categoryDraft.map((entry) => entry.name));
+  for (const category of state.categories) {
+    if (!known.has(category.name)) state.categoryDraft.push({ name: category.name, title: category.name, registered: false });
+  }
+  state.categoryDraftDirty = false;
+  state.draggingCategory = null;
+  renderCategoryManager();
+  setCategoryStatus('已恢复为上次保存的分类顺序与标题。', '');
 }
 
 function fillSettingsForm() {
@@ -638,6 +863,12 @@ function updateActionButtons() {
   const fileInput = $('file-input'); if (fileInput) fileInput.disabled = state.busy;
   const categorySelect = $('category-select'); if (categorySelect) categorySelect.disabled = state.busy;
   const newCategory = $('new-category-name'); if (newCategory) newCategory.disabled = state.busy;
+  const addCategoryBtn = $('add-category-btn'); if (addCategoryBtn) addCategoryBtn.disabled = state.busy;
+  const resetCategoryBtn = $('reset-category-order'); if (resetCategoryBtn) resetCategoryBtn.disabled = state.busy || !state.categoryDraftDirty;
+  document.querySelectorAll('#category-order-list .icon-btn').forEach((button) => {
+    button.disabled = state.busy || button.dataset.locked === '1';
+  });
+  document.querySelectorAll('#category-order-list .order-drag-handle').forEach((handle) => { handle.draggable = !state.busy; });
   document.querySelectorAll('.queue-remove').forEach((button) => { button.disabled = state.busy; });
   const deleteBtn = $('delete-btn');
   if (deleteBtn) {
@@ -779,9 +1010,9 @@ async function handleUpload() {
     category = selected === '__new__' ? sanitizeIconCategory($('new-category-name').value) : String(selected);
     if (!category || category === '__new__') throw new Error('请选择分类或填写新分类名称');
     if (selected === '__new__') {
-      // 新分类与已有分类仅大小写不同时复用已有文件夹，避免在区分大小写的文件系统上产生重复分类
-      const existing = state.categories.find((item) => item.name.toLowerCase() === category.toLowerCase());
-      if (existing) category = existing.name;
+      // 新分类与已保存的登记分类 / 现有文件夹仅大小写不同时复用已有名称，避免产生重复分类或丢失自定义标题
+      const existing = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
+      if (existing) category = existing;
     }
     if (!state.queue.length) throw new Error('请先选择要上传的图标文件');
   } catch (error) { explainFailure(error, progress); return; }
@@ -939,28 +1170,55 @@ async function handleSaveSettings(event) {
   progress.textContent = '';
   $('upload-progress').textContent = '';
   showBanner('');
-  let token; let nextConfig; let text;
+  let token; let files = []; let message = ''; let savingWhat = 'settings'; let successLabel = '设置已保存并发布上线';
   try {
     token = await getValidToken();
-    nextConfig = applySiteSettings(state.config, collectSettingsForm());
+    const nextConfig = applySiteSettings(state.config, collectSettingsForm());
     // 语义比较而不是文本比较：config.yml 带注释/缩进习惯，未修改任何设置时不应重写文件。
-    if (JSON.stringify(nextConfig) === JSON.stringify(state.config)) { progress.textContent = '设置没有变化'; return; }
-    text = serializeSiteConfig(nextConfig);
+    const configChanged = JSON.stringify(nextConfig) !== JSON.stringify(state.config);
+    if (configChanged) {
+      files.push({ path: CONFIG_FILE_PATH, base64: encodeBase64Utf8(serializeSiteConfig(nextConfig)) });
+    }
+    let categoriesChanged = false;
+    if (state.categoryDraftDirty) {
+      const categoryText = serializeCategoryTitles(state.categoryDraft);
+      if (categoryText !== state.categorySerializedBaseline) {
+        files.push({ path: CATEGORY_TITLES_PATH, base64: encodeBase64Utf8(categoryText) });
+        categoriesChanged = true;
+      }
+    }
+    if (!files.length) {
+      progress.textContent = state.activeTab === 'categories' ? '分类设置没有变化' : '设置没有变化';
+      return;
+    }
+    if (configChanged && categoriesChanged) {
+      savingWhat = 'both';
+      message = 'Update IconsHub settings and icon categories via IconsHub admin';
+      successLabel = '设置与分类已保存并发布上线';
+    } else if (categoriesChanged) {
+      savingWhat = 'categories';
+      message = 'Update icon categories via IconsHub admin';
+      successLabel = '分类设置已保存并发布上线';
+    } else {
+      savingWhat = 'settings';
+      message = 'Update IconsHub settings via IconsHub admin';
+    }
   } catch (error) { explainFailure(error, progress); return; }
 
   setBusy(true);
   try {
-    progress.textContent = `正在保存设置到 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}…`;
+    if (savingWhat === 'both') progress.textContent = `正在保存设置与分类到 ${REPO.branch} 分支…`;
+    else if (savingWhat === 'categories') progress.textContent = `正在保存分类设置到 ${REPO.branch} 分支 ${CATEGORY_TITLES_PATH}…`;
+    else progress.textContent = `正在保存设置到 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}…`;
     const result = await publishCommit({
-      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch,
-      message: 'Update IconsHub settings via IconsHub admin',
-      files: [{ path: CONFIG_FILE_PATH, base64: encodeBase64Utf8(text) }],
+      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch, message, files,
       onProgress: (event) => { progress.textContent = event.text; },
     });
-    progress.textContent = `✅ 设置已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
-    showBanner(`设置已保存到 ${REPO.branch} 分支，正在自动构建发布，通常需要 1–2 分钟。`, 'ok');
+    const savedName = savingWhat === 'both' ? '设置与分类' : savingWhat === 'categories' ? '分类设置' : '设置';
+    progress.textContent = `✅ ${savedName}已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
+    showBanner(`${savedName}已保存到 ${REPO.branch} 分支，正在自动构建发布，通常需要 1–2 分钟。`, 'ok');
     await loadWorkspace();
-    void watchPublish(result.commitSha, '设置已保存并发布上线');
+    void watchPublish(result.commitSha, successLabel);
   } catch (error) { explainFailure(error, progress); }
   finally { setBusy(false); }
 }
@@ -970,6 +1228,19 @@ async function handleSaveSettings(event) {
 function bindEvents() {
   $('logout-btn').addEventListener('click', () => { logout(); window.location.assign(new URL('../', window.location.href).href); });
   $('settings-form').addEventListener('submit', handleSaveSettings);
+
+  // 分类管理：新增分类 / 恢复已保存顺序（排序按钮与拖拽事件在 renderCategoryManager 中绑定）
+  $('add-category-btn').addEventListener('click', handleAddCategory);
+  $('reset-category-order').addEventListener('click', resetCategoryDraft);
+  ['category-new-name', 'category-new-title'].forEach((id) => {
+    $(id).addEventListener('input', () => { if ($('category-add-progress').textContent) setCategoryStatus(''); });
+    $(id).addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); handleAddCategory(); }
+    });
+  });
+  $('category-order-list').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); event.target.blur(); }
+  });
 
   // 上传图标
   $('category-select').addEventListener('change', syncNewCategoryVisibility);
@@ -1074,7 +1345,7 @@ async function boot() {
       await loadFooterIcons();
       await loadWorkspace();
       if (scopeWarning) showBanner(scopeWarning, 'warn');
-      else showBanner(`已登录 @${user.login}，内容来自 ${REPO.owner}/${REPO.name} 的 ${REPO.branch} 分支。可上传/删除图标或修改站点设置，提交后自动构建发布。`, 'info');
+      else showBanner(`已登录 @${user.login}，内容来自 ${REPO.owner}/${REPO.name} 的 ${REPO.branch} 分支。可上传/删除图标、新增分类与排序或修改站点设置，提交后自动构建发布。`, 'info');
     }
     catch (error) { explainFailure(error); }
     finally { setBusy(false); }
