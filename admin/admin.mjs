@@ -1,18 +1,34 @@
 /**
  * IconsHub 站内管理后台（管理员单人使用，照搬 Gallery 的后台设置方案）。
  * 登录：GitHub OAuth App → Cloudflare Worker 换 token 并校验 ADMIN_USERS。
- * 保存：浏览器用管理员 token 调用 GitHub Git Data API，把 config.yml 提交到代码分支（默认 main），
+ * 保存：浏览器用管理员 token 调用 GitHub Git Data API，把改动提交到代码分支（默认 main），
  *       push 自动触发原有 build.yml 重新构建并部署到 Web 分支，全程不需要到 GitHub 网页操作。
- * 设置范围：站点标题/描述、页脚名称/链接、版权起始年份、默认复制线路与 CDN 地址、四区域在线字体、页脚第二行社交链接。
+ * 功能：
+ *   - 上传图标：public/icon/<分类>/<文件>（单批最多 20 个，同名自动追加 -2/-3），提交后自动扫描 db.json 并发布；
+ *   - 图标管理：按分类查看现有图标，勾选后批量删除（Git tree 中 sha 置 null，可在历史中恢复）；
+ *   - 站点设置：标题/描述、页脚、版权起始年份、默认复制线路与 CDN 地址；
+ *   - 字体：四个区域在线/自定义字体；页脚：第二行社交链接。
  */
 import {
   GitHubApiError,
   fetchGitHubUser,
+  getBranchSnapshot,
   readRepositoryFile,
   publishCommit,
   encodeBase64Utf8,
   findPublishRun,
-} from './lib/github.mjs?v=86fea1787382';
+} from './lib/github.mjs?v=fa1bb3b2ddf3';
+import {
+  MAX_UPLOAD_FILES,
+  MAX_UPLOAD_BYTES,
+  iconKind,
+  validateIconFile,
+  formatBytes,
+  sanitizeIconCategory,
+  sanitizeIconFileName,
+  uniqueIconUploadPath,
+  listIconCategoriesFromTree,
+} from './lib/icons.mjs?v=77fcc2612fc5';
 import {
   CONFIG_FILE_PATH,
   formFromSiteConfig,
@@ -63,13 +79,16 @@ const state = {
   user: null,
   config: null,
   configText: '',
+  tree: [],
+  categories: [],
+  queue: [],
   busy: false,
   pollSeq: 0,
   footerDraft: defaultFooterSocial(),
   fontsDraft: defaultSiteFonts(),
   iconData: null,
   iconTargetIndex: null,
-  activeTab: 'site',
+  activeTab: 'upload',
 };
 
 // IconsHub 实际使用的四个字体区域（与 Gallery 相同，标题/图标卡片/全局正文/页脚）。
@@ -100,18 +119,19 @@ function showBanner(message, type = 'info') {
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 function errorMessage(error) { return error instanceof Error ? error.message : String(error); }
 
-/* ------------------------------------------------------------------ 后台分区导航（三个设置分区共用同一份 config.yml） */
+/* ------------------------------------------------------------------ 后台分区导航（上传 / 设置 / 图标管理） */
 
-const ADMIN_TAB_NAMES = ['site', 'fonts', 'footer'];
+const ADMIN_TAB_NAMES = ['upload', 'site', 'fonts', 'footer', 'content'];
+const SETTINGS_TAB_NAMES = new Set(['site', 'fonts', 'footer']);
 
 function readAdminTabFromLocation() {
   const name = decodeURIComponent(String(window.location.hash || '').replace(/^#\/?/, ''));
-  return ADMIN_TAB_NAMES.includes(name) ? name : 'site';
+  return ADMIN_TAB_NAMES.includes(name) ? name : 'upload';
 }
 
-/** 切换后台当前版面；所有版面读写同一份 config.yml。 */
+/** 切换后台当前版面；上传/删除读写 public/icon/，设置分区读写 config.yml。 */
 function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = false } = {}) {
-  const target = ADMIN_TAB_NAMES.includes(name) ? name : 'site';
+  const target = ADMIN_TAB_NAMES.includes(name) ? name : 'upload';
   state.activeTab = target;
   document.querySelectorAll('[data-admin-tab]').forEach((button) => {
     const active = button.dataset.adminTab === target;
@@ -123,6 +143,8 @@ function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = f
   document.querySelectorAll('.admin-view[data-view]').forEach((panel) => {
     panel.hidden = panel.dataset.view !== target;
   });
+  const saveBar = $('settings-save-bar');
+  if (saveBar) saveBar.hidden = !SETTINGS_TAB_NAMES.has(target);
   const dashboard = $('dashboard');
   if (dashboard) dashboard.dataset.activeTab = target;
   if (updateHash) {
@@ -183,6 +205,7 @@ function restoreAuth() {
 function logout(message = '') {
   state.token = null; state.refreshToken = null; state.expiresAt = null; state.scope = ''; state.user = null;
   state.config = null; state.configText = ''; state.iconData = null;
+  state.tree = []; state.categories = []; state.queue = [];
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
   const picker = $('icon-picker'); if (picker) picker.hidden = true;
@@ -192,6 +215,9 @@ function logout(message = '') {
   $('footer-links-manager').textContent = '';
   $('fonts-editor').textContent = '';
   $('settings-progress').textContent = '';
+  $('upload-queue').textContent = '';
+  $('upload-progress').textContent = '';
+  $('icon-library').textContent = '';
   if (message) showBanner(message, 'warn');
 }
 
@@ -299,15 +325,50 @@ function checkWriteScope() {
   return '';
 }
 
-/* ------------------------------------------------------------------ 读取 config.yml 并填充设置表单 */
+/* ------------------------------------------------------------------ 读取仓库内容（config.yml + 现有图标树）并刷新后台 */
 
-async function loadWorkspace() {
+async function loadWorkspace(preferredCategory = null) {
   const token = await getValidToken();
-  const configText = await readRepositoryFile(token, REPO.owner, REPO.name, CONFIG_FILE_PATH, REPO.branch);
+  const [snapshot, configText] = await Promise.all([
+    getBranchSnapshot(token, REPO.owner, REPO.name, REPO.branch),
+    readRepositoryFile(token, REPO.owner, REPO.name, CONFIG_FILE_PATH, REPO.branch),
+  ]);
   const config = parseSiteConfig(configText);
+  state.tree = snapshot.entries;
+  state.categories = listIconCategoriesFromTree(snapshot.entries);
   state.configText = configText;
   state.config = config;
+
+  $('repo-label').textContent = `${REPO.owner}/${REPO.name}`;
+  $('branch-label').textContent = REPO.branch;
+  const totalIcons = state.categories.reduce((sum, category) => sum + category.count, 0);
+  $('stats-label').textContent = `${state.categories.length} 个分类 · ${totalIcons} 个图标`;
+
+  renderCategorySelect(preferredCategory);
   fillSettingsForm();
+  renderLibrary();
+  renderQueue();
+  updateActionButtons();
+}
+
+function renderCategorySelect(preferredCategory) {
+  const select = $('category-select');
+  select.textContent = '';
+  for (const category of state.categories) {
+    const option = el('option', '', `${category.name}（${category.count}）`);
+    option.value = category.name;
+    select.appendChild(option);
+  }
+  const newOption = el('option', '', '＋ 新建分类…');
+  newOption.value = '__new__';
+  select.appendChild(newOption);
+  if (preferredCategory && state.categories.some((category) => category.name === preferredCategory)) select.value = preferredCategory;
+  else if (state.categories.length === 0) select.value = '__new__';
+  syncNewCategoryVisibility();
+}
+
+function syncNewCategoryVisibility() {
+  $('new-category-row').hidden = $('category-select').value !== '__new__';
 }
 
 function fillSettingsForm() {
@@ -570,7 +631,19 @@ function closeIconPicker() {
 /* ------------------------------------------------------------------ 交互状态 / 保存与发布状态 */
 
 function updateActionButtons() {
-  $('save-settings-btn').disabled = state.busy;
+  const saveBtn = $('save-settings-btn'); if (saveBtn) saveBtn.disabled = state.busy;
+  const uploadBtn = $('upload-btn'); if (uploadBtn) uploadBtn.disabled = state.busy || state.queue.length === 0;
+  const refreshBtn = $('refresh-btn'); if (refreshBtn) refreshBtn.disabled = state.busy;
+  const fileInput = $('file-input'); if (fileInput) fileInput.disabled = state.busy;
+  const categorySelect = $('category-select'); if (categorySelect) categorySelect.disabled = state.busy;
+  const newCategory = $('new-category-name'); if (newCategory) newCategory.disabled = state.busy;
+  document.querySelectorAll('.queue-remove').forEach((button) => { button.disabled = state.busy; });
+  const deleteBtn = $('delete-btn');
+  if (deleteBtn) {
+    const checked = document.querySelectorAll('#icon-library .delete-check:checked');
+    deleteBtn.disabled = state.busy || checked.length === 0;
+    deleteBtn.textContent = checked.length ? `删除所选图标（${checked.length}）` : '删除所选图标';
+  }
   const footerCount = state.footerDraft && state.footerDraft.links ? state.footerDraft.links.length : 0;
   $('add-footer-link').disabled = state.busy || footerCount >= MAX_FOOTER_LINKS;
   $('add-footer-link').textContent = `＋ 添加链接（${footerCount}/${MAX_FOOTER_LINKS}）`;
@@ -581,6 +654,196 @@ function updateActionButtons() {
   document.querySelectorAll('#settings-form input, #settings-form select, #settings-form textarea').forEach((control) => {
     control.disabled = state.busy;
   });
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  const boxes = Array.from(document.querySelectorAll('#icon-library .delete-check'));
+  const selected = boxes.filter((box) => box.checked);
+  const selectAll = $('select-all-media');
+  if (selectAll) {
+    selectAll.disabled = state.busy || boxes.length === 0;
+    selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
+    selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+  }
+  const summary = $('selection-summary');
+  if (summary) summary.textContent = boxes.length ? `已选 ${selected.length} / ${boxes.length} 项` : '暂无可管理的图标';
+}
+
+/* ------------------------------------------------------------------ 图标管理（查看 / 批量删除） */
+
+function renderLibrary() {
+  const host = $('icon-library');
+  host.textContent = '';
+  if (!state.categories.length) {
+    host.appendChild(el('p', 'muted', `${REPO.branch} 分支里还没有图标文件。`));
+    updateSelectionUI();
+    return;
+  }
+  for (const category of state.categories) {
+    const details = document.createElement('details');
+    details.dataset.libraryCategory = category.name;
+    const summary = el('summary', 'album-summary');
+    const summaryLeft = el('div', 'album-summary-main');
+    summaryLeft.appendChild(el('strong', 'album-summary-name', category.name));
+    summaryLeft.appendChild(el('span', 'album-summary-count', `${category.count} 项`));
+    summary.appendChild(summaryLeft);
+    details.appendChild(summary);
+    const list = el('ul', 'media-list');
+    for (const file of category.files) {
+      const item = el('li', 'media-item');
+      const row = el('div', 'media-row');
+      const label = el('label', 'media-check-label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox'; checkbox.className = 'delete-check'; checkbox.value = file.path;
+      checkbox.dataset.size = String(file.size || 0);
+      checkbox.setAttribute('aria-label', `选择 ${category.name}/${file.name}`);
+      checkbox.addEventListener('change', updateActionButtons);
+      label.appendChild(checkbox);
+      label.appendChild(el('span', 'badge', file.kind.toUpperCase()));
+      label.appendChild(el('span', 'media-name', file.name));
+      label.appendChild(el('span', 'media-size', formatBytes(file.size || 0)));
+      row.appendChild(label);
+      item.appendChild(row);
+      list.appendChild(item);
+    }
+    details.appendChild(list);
+    host.appendChild(details);
+  }
+  updateSelectionUI();
+}
+
+/* ------------------------------------------------------------------ 上传队列与图标上传 */
+
+function renderQueue() {
+  const host = $('upload-queue');
+  host.textContent = '';
+  if (!state.queue.length) { host.appendChild(el('div', 'queue-empty', '尚未选择图标文件')); updateActionButtons(); return; }
+  state.queue.forEach((item, index) => {
+    const row = el('div', 'queue-item');
+    row.appendChild(el('span', 'badge', item.kind.toUpperCase()));
+    row.appendChild(el('span', 'queue-name', item.safeName));
+    row.appendChild(el('span', 'queue-meta', formatBytes(item.size)));
+    const remove = el('button', 'queue-remove', '✕');
+    remove.type = 'button'; remove.title = '移出上传队列'; remove.setAttribute('aria-label', `移除 ${item.safeName}`);
+    remove.disabled = state.busy;
+    remove.addEventListener('click', () => { state.queue.splice(index, 1); renderQueue(); });
+    row.appendChild(remove);
+    host.appendChild(row);
+  });
+  updateActionButtons();
+}
+
+function addFiles(fileList) {
+  if (state.busy) return;
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
+  const problems = [];
+  for (const file of incoming) {
+    if (state.queue.length >= MAX_UPLOAD_FILES) { problems.push(`单次最多上传 ${MAX_UPLOAD_FILES} 个图标，已忽略 ${file.name}`); continue; }
+    let safeName;
+    try { safeName = sanitizeIconFileName(file.name); } catch (error) { problems.push(errorMessage(error)); continue; }
+    const sizeProblem = validateIconFile(safeName, file.size);
+    if (sizeProblem) { problems.push(sizeProblem); continue; }
+    const queuedBytes = state.queue.reduce((sum, item) => sum + item.size, 0);
+    if (queuedBytes + file.size > MAX_UPLOAD_BYTES) { problems.push(`本批总大小不能超过 ${formatBytes(MAX_UPLOAD_BYTES)}，已忽略 ${file.name}`); continue; }
+    state.queue.push({ file, originalName: file.name, safeName, kind: iconKind(safeName), size: file.size });
+  }
+  renderQueue();
+  if (problems.length) showBanner(problems.join('；'), 'warn'); else showBanner('');
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      if (comma < 0) reject(new Error(`无法读取文件：${file.name}`)); else resolve(result.slice(comma + 1));
+    };
+    reader.onerror = () => reject(new Error(`读取文件失败：${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleUpload() {
+  if (state.busy) return;
+  const progress = $('upload-progress');
+  progress.textContent = '';
+  showBanner('');
+  let token; let category;
+  try {
+    token = await getValidToken();
+    const selected = $('category-select').value;
+    category = selected === '__new__' ? sanitizeIconCategory($('new-category-name').value) : String(selected);
+    if (!category || category === '__new__') throw new Error('请选择分类或填写新分类名称');
+    if (selected === '__new__') {
+      // 新分类与已有分类仅大小写不同时复用已有文件夹，避免在区分大小写的文件系统上产生重复分类
+      const existing = state.categories.find((item) => item.name.toLowerCase() === category.toLowerCase());
+      if (existing) category = existing.name;
+    }
+    if (!state.queue.length) throw new Error('请先选择要上传的图标文件');
+  } catch (error) { explainFailure(error, progress); return; }
+
+  setBusy(true);
+  try {
+    const existing = new Set(state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path));
+    const files = [];
+    for (let i = 0; i < state.queue.length; i++) {
+      const item = state.queue[i];
+      const safeName = sanitizeIconFileName(item.safeName);
+      const unique = uniqueIconUploadPath(category, safeName, existing);
+      existing.add(unique.path);
+      progress.textContent = `读取本地文件 ${i + 1}/${state.queue.length}：${unique.name}`;
+      const base64 = await fileToBase64(item.file);
+      files.push({ path: unique.path, base64 });
+    }
+    progress.textContent = '正在上传到 GitHub…';
+    const message = `Upload ${files.length} icon${files.length > 1 ? 's' : ''} to ${category} via IconsHub admin`;
+    const result = await publishCommit({
+      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch, message, files,
+      onProgress: (event) => { progress.textContent = event.text; },
+    });
+    state.queue = [];
+    renderQueue();
+    progress.textContent = `✅ 已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
+    showBanner(`已把 ${files.length} 个图标提交到 ${REPO.branch} 分支的 ${category}/，正在自动构建发布。`, 'ok');
+    $('new-category-name').value = '';
+    await loadWorkspace(category);
+    void watchPublish(result.commitSha, '图标上传成功并已发布上线', 'upload');
+  } catch (error) {
+    explainFailure(error, progress);
+  } finally { setBusy(false); }
+}
+
+/* ------------------------------------------------------------------ 删除图标（在 Git tree 中把 sha 置 null） */
+
+async function handleDelete() {
+  if (state.busy) return;
+  $('upload-progress').textContent = '';
+  const checked = Array.from(document.querySelectorAll('#icon-library .delete-check:checked'));
+  if (!checked.length) return;
+  const allowed = new Set(state.categories.flatMap((category) => category.files.map((file) => file.path)));
+  const paths = checked.map((box) => box.value).filter((path) => allowed.has(path));
+  if (!paths.length) { showBanner('没有可删除的图标文件', 'warn'); return; }
+  const totalBytes = checked.reduce((sum, box) => sum + Number(box.dataset.size || 0), 0);
+  if (!window.confirm(`确定删除所选的 ${paths.length} 个图标吗？\n合计 ${formatBytes(totalBytes)}。\n\n删除会提交到 ${REPO.branch} 分支并立即触发重新发布，之后仍可从 Git 历史恢复。`)) return;
+  showBanner('');
+  let token;
+  try { token = await getValidToken(); } catch (error) { explainFailure(error); return; }
+  setBusy(true);
+  try {
+    const result = await publishCommit({
+      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch,
+      message: `Delete ${paths.length} icon${paths.length > 1 ? 's' : ''} via IconsHub admin`,
+      deletions: paths,
+      onProgress: (event) => setPublishStatus('publishing', event.text),
+    });
+    showBanner(`已删除 ${paths.length} 个图标并提交 ${result.commitSha.slice(0, 7)}，正在自动重新发布。`, 'ok');
+    await loadWorkspace();
+    void watchPublish(result.commitSha, '图标删除成功并已发布上线');
+  } catch (error) { explainFailure(error); }
+  finally { setBusy(false); }
 }
 
 function setBusy(busy) {
@@ -602,12 +865,20 @@ function setProgress(seq, text) {
   if (progress) progress.textContent = text;
 }
 
+function setPublishStatus(kind, text) {
+  const box = $('publish-status');
+  if (!box) return;
+  box.className = `publish-status ${kind}`;
+  box.textContent = text;
+}
+
 /** 轮询 GitHub Actions：找到与提交 SHA 匹配的 push 工作流并反馈排队 / 构建 / 上线状态。 */
-async function watchPublish(commitSha) {
+async function watchPublish(commitSha, successLabel = '更改已发布上线', source = 'settings') {
   const seq = ++state.pollSeq;
   const token = state.token;
   const short = commitSha.slice(0, 7);
   setProgress(seq, `⏳ 提交 ${short} 已推送，等待构建…`);
+  setPublishStatus('publishing', `⏳ 已提交 ${short}，等待 GitHub Actions 开始构建…\n提交 ${short} · 通常需要 1–2 分钟`);
   for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
     await delay(attempt === 0 ? 1500 : POLL_INTERVAL_MS);
     if (seq !== state.pollSeq) return;
@@ -618,17 +889,24 @@ async function watchPublish(commitSha) {
     if (run.status === 'completed') {
       if (run.conclusion === 'success') {
         setProgress(seq, `✅ 已发布上线 · 提交 ${short}`);
-        showBanner(`✅ 设置已保存并发布上线（提交 ${short}），刷新前台即可看到。`, 'ok');
+        if (source === 'upload') { const uploadProgress = $('upload-progress'); if (uploadProgress) uploadProgress.textContent = `✅ 已发布上线 · 提交 ${short}`; }
+        setPublishStatus('success', `✅ 已发布上线\n提交 ${short} 已构建并部署完成，刷新前台即可看到。`);
+        showBanner(`✅ ${successLabel}（提交 ${short}），刷新前台即可看到。`, 'ok');
       } else {
         setProgress(seq, `❌ 发布失败 · 提交 ${short}`);
-        showBanner(`❌ 设置已提交（${short}），但 GitHub Actions 构建/部署未成功（运行 #${run.id}，${run.conclusion || 'unknown'}），请检查 Actions 日志后重试。`, 'error');
+        if (source === 'upload') { const uploadProgress = $('upload-progress'); if (uploadProgress) uploadProgress.textContent = `❌ 发布失败 · 提交 ${short}`; }
+        setPublishStatus('error', `❌ 发布失败（运行 #${run.id}，${run.conclusion || 'unknown'}）\n提交 ${short} 已进入 ${REPO.branch}，但 Actions 构建/部署未成功，请检查日志后重试。`);
+        showBanner(`❌ 提交 ${short} 已进入 ${REPO.branch}，但 GitHub Actions 构建/部署未成功（运行 #${run.id}，${run.conclusion || 'unknown'}），请检查 Actions 日志后重试。`, 'error');
       }
       return;
     }
-    setProgress(seq, run.status === 'in_progress' ? `⏳ 正在构建并部署… · ${short}` : `⏳ 已排队，等待构建… · ${short}`);
+    const building = run.status === 'in_progress';
+    setProgress(seq, building ? `⏳ 正在构建并部署… · ${short}` : `⏳ 已排队，等待构建… · ${short}`);
+    setPublishStatus('publishing', `⏳ ${building ? '正在构建并部署…' : '已排队，等待构建…'}\n提交 ${short} · 通常需要 1–2 分钟`);
   }
   if (seq === state.pollSeq) {
     setProgress(seq, `⌛ 等待发布状态超时 · ${short}`);
+    setPublishStatus('error', `等待发布状态超时（提交 ${short}）。提交已成功，请稍后刷新前台确认。`);
     showBanner(`等待发布状态超时（提交 ${short}）。提交已成功，请稍后刷新前台确认。`, 'warn');
   }
 }
@@ -657,6 +935,7 @@ async function handleSaveSettings(event) {
   if (state.busy) return;
   const progress = $('settings-progress');
   progress.textContent = '';
+  $('upload-progress').textContent = '';
   showBanner('');
   let token; let nextConfig; let text;
   try {
@@ -679,7 +958,7 @@ async function handleSaveSettings(event) {
     progress.textContent = `✅ 设置已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
     showBanner(`设置已保存到 ${REPO.branch} 分支，正在自动构建发布，通常需要 1–2 分钟。`, 'ok');
     await loadWorkspace();
-    void watchPublish(result.commitSha);
+    void watchPublish(result.commitSha, '设置已保存并发布上线');
   } catch (error) { explainFailure(error, progress); }
   finally { setBusy(false); }
 }
@@ -689,6 +968,29 @@ async function handleSaveSettings(event) {
 function bindEvents() {
   $('logout-btn').addEventListener('click', () => { logout(); window.location.assign(new URL('../', window.location.href).href); });
   $('settings-form').addEventListener('submit', handleSaveSettings);
+
+  // 上传图标
+  $('category-select').addEventListener('change', syncNewCategoryVisibility);
+  $('file-input').addEventListener('change', (event) => { addFiles(event.target.files); event.target.value = ''; });
+  const zone = $('drop-zone');
+  ['dragenter', 'dragover'].forEach((name) => zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.add('drag-over'); }));
+  ['dragleave', 'drop'].forEach((name) => zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.remove('drag-over'); }));
+  zone.addEventListener('drop', (event) => { if (event.dataTransfer && event.dataTransfer.files) addFiles(event.dataTransfer.files); });
+  $('upload-btn').addEventListener('click', handleUpload);
+
+  // 图标管理：全选 / 批量删除 / 刷新内容
+  $('delete-btn').addEventListener('click', handleDelete);
+  $('select-all-media').addEventListener('change', (event) => {
+    if (state.busy) return;
+    document.querySelectorAll('#icon-library .delete-check').forEach((box) => { box.checked = event.target.checked; });
+    updateActionButtons();
+  });
+  $('refresh-btn').addEventListener('click', async () => {
+    if (state.busy) return;
+    setBusy(true);
+    try { await loadWorkspace(state.activeTab === 'upload' ? $('category-select').value : null); showBanner(`已刷新 ${REPO.branch} 分支内容`, 'info'); }
+    catch (error) { explainFailure(error); } finally { setBusy(false); }
+  });
   $('footer-second-line-enabled').addEventListener('change', (event) => {
     state.footerDraft.secondLineEnabled = event.target.checked;
   });
@@ -770,7 +1072,7 @@ async function boot() {
       await loadFooterIcons();
       await loadWorkspace();
       if (scopeWarning) showBanner(scopeWarning, 'warn');
-      else showBanner(`已登录 @${user.login}，设置来自 ${REPO.owner}/${REPO.name} 的 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}。保存后会提交并自动发布。`, 'info');
+      else showBanner(`已登录 @${user.login}，内容来自 ${REPO.owner}/${REPO.name} 的 ${REPO.branch} 分支。可上传/删除图标或修改站点设置，提交后自动构建发布。`, 'info');
     }
     catch (error) { explainFailure(error); }
     finally { setBusy(false); }

@@ -14,7 +14,7 @@
             <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity=".55"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity=".55"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
             </span>
-            <div class="brand-copy"><strong>IconsHub Admin</strong><small>站点设置 · 保存即提交到 GitHub 并自动发布</small></div>
+            <div class="brand-copy"><strong>IconsHub Admin</strong><small>上传图标 · 站点设置 · 提交到 GitHub 并自动发布</small></div>
         </div>
         <div id="user-area" class="user-area" hidden>
             <div class="user-chip">
@@ -31,7 +31,11 @@
 
         <div id="dashboard" hidden>
             <nav class="admin-tabs" role="tablist" aria-label="后台功能导航">
-                <button type="button" class="admin-tab is-active" id="tab-site" data-admin-tab="site" role="tab" aria-selected="true" aria-controls="view-site">
+                <button type="button" class="admin-tab is-active" id="tab-upload" data-admin-tab="upload" role="tab" aria-selected="true" aria-controls="view-upload">
+                    <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
+                    <span class="tab-copy"><strong>上传图标</strong><small>添加图标 · 发布状态</small></span>
+                </button>
+                <button type="button" class="admin-tab" id="tab-site" data-admin-tab="site" role="tab" aria-selected="false" aria-controls="view-site" tabindex="-1">
                     <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="10" cy="12" r="2"/></svg></span>
                     <span class="tab-copy"><strong>站点设置</strong><small>标题 · 版权 · 复制线路</small></span>
                 </button>
@@ -43,10 +47,64 @@
                     <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18"/><path d="M8 18.2h3M15 18.2h2"/></svg></span>
                     <span class="tab-copy"><strong>页脚</strong><small>第二行社交链接</small></span>
                 </button>
+                <button type="button" class="admin-tab" id="tab-content" data-admin-tab="content" role="tab" aria-selected="false" aria-controls="view-content" tabindex="-1">
+                    <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
+                    <span class="tab-copy"><strong>图标管理</strong><small>查看 · 勾选删除图标</small></span>
+                </button>
             </nav>
 
+            <section id="view-upload" class="admin-view" data-view="upload" role="tabpanel" aria-labelledby="tab-upload">
+                <div class="overview">
+                    <div class="stat"><span class="stat-dot blue"></span><div><span class="label">内容仓库</span><strong id="repo-label">—</strong></div></div>
+                    <div class="stat"><span class="stat-dot teal"></span><div><span class="label">内容分支</span><strong id="branch-label">—</strong></div></div>
+                    <div class="stat"><span class="stat-dot amber"></span><div><span class="label">当前图标</span><strong id="stats-label">—</strong></div></div>
+                    <button type="button" id="refresh-btn" class="btn btn-secondary btn-refresh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>刷新内容</button>
+                </div>
+
+                <div class="two-columns">
+                    <section class="card upload-card">
+                        <div class="card-title-row">
+                            <div><span class="eyebrow">NEW ICONS</span><h2>上传图标</h2></div>
+                            <span class="chip">单批最多 20 个</span>
+                        </div>
+                        <p class="muted">支持 PNG、JPG、JPEG、SVG、WebP、ICO。单个图标 ≤ 20MB；每次最多 20 个文件、合计 ≤ 100MB。原文件提交到 <code>public/icon/&lt;分类&gt;/</code>，自动重建 <code>db.json</code> 并发布；构建时会另外压缩发布副本中的大图，仓库保留原图。</p>
+                        <div class="form-row">
+                            <label for="category-select">上传到分类</label>
+                            <select id="category-select"></select>
+                        </div>
+                        <div class="form-row" id="new-category-row" hidden>
+                            <label for="new-category-name">新分类文件夹名</label>
+                            <input id="new-category-name" type="text" maxlength="80" placeholder="例如：Self-Hosted Services">
+                            <small class="muted">文件夹名即分类键。未在 <code>category-titles.json</code> 登记的新分类会自动排在最后，并直接使用文件夹名作为标题。</small>
+                        </div>
+                        <label id="drop-zone" class="drop-zone" for="file-input">
+                            <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
+                            <span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
+                            <strong>点击选择图标，或把图标文件拖到这里</strong>
+                            <small>同名图标自动追加 -2、-3，不会覆盖已有文件。上传后提交到 GitHub，通常 1–2 分钟自动上线。</small>
+                        </label>
+                        <div id="upload-queue" class="queue"></div>
+                        <div class="actions">
+                            <button type="button" id="upload-btn" class="btn btn-primary" disabled>上传并发布</button>
+                            <span id="upload-progress" class="muted" aria-live="polite"></span>
+                        </div>
+                    </section>
+
+                    <section class="card status-card">
+                        <div class="card-title-row">
+                            <div><span class="eyebrow">PUBLISH</span><h2>发布状态</h2></div>
+                            <span class="pulse-dot" aria-hidden="true"></span>
+                        </div>
+                        <div id="publish-status" class="publish-status idle">尚未在本页面发布内容</div>
+                        <p class="muted">点击上传、删除或保存设置后，后台会把改动提交到当前代码分支并自动触发 <code>build.yml</code> 重新构建与上线，请不要在上传过程中关闭页面。</p>
+                        <div class="publish-steps" aria-hidden="true"><span>提交 GitHub</span><i></i><span>自动构建</span><i></i><span>上线</span></div>
+                        <a class="live-link" href="../" target="_blank" rel="noopener">打开前台图标库 ↗</a>
+                    </section>
+                </div>
+            </section>
+
             <form id="settings-form" novalidate>
-                <section id="view-site" class="admin-view" data-view="site" role="tabpanel" aria-labelledby="tab-site">
+                <section id="view-site" class="admin-view" data-view="site" role="tabpanel" aria-labelledby="tab-site" hidden>
                     <div class="section-intro">
                         <span class="section-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.94 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.57-1.03H3v-4h.08A1.7 1.7 0 0 0 4.6 8.94a1.7 1.7 0 0 0-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.57V3h4v.08A1.7 1.7 0 0 0 15.06 4.6a1.7 1.7 0 0 0 1.88-.34L17 4.2 19.83 7l-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.57 1.03H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg></span>
                         <div><h2>站点设置</h2><p>修改网站标题与描述、页脚版权信息，以及首页复制链接的默认线路。</p></div>
@@ -134,6 +192,28 @@
                     <div class="save-actions"><span id="settings-progress" class="muted" aria-live="polite"></span><button type="submit" id="save-settings-btn" class="btn btn-primary">保存设置并发布</button></div>
                 </div>
             </form>
+
+            <section id="view-content" class="admin-view" data-view="content" role="tabpanel" aria-labelledby="tab-content" hidden>
+                <div class="section-intro">
+                    <span class="section-icon rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
+                    <div><h2>图标管理</h2><p>按分类查看 <code>public/icon/</code> 中已有的图标，可勾选后批量删除。删除会写入 Git 历史并自动重新构建发布，之后仍可从旧提交恢复。</p></div>
+                </div>
+                <section class="card form-card">
+                    <div class="section-head">
+                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；勾选需要删除的图标后点击右上角按钮。</p></div>
+                        <button type="button" id="delete-btn" class="btn btn-danger" disabled>删除所选图标</button>
+                    </div>
+                    <div class="library-toolbar">
+                        <label class="select-all-control" for="select-all-media">
+                            <input type="checkbox" id="select-all-media">
+                            <span>全选全部图标</span>
+                        </label>
+                        <span id="selection-summary" class="selection-summary">已选 0 项</span>
+                        <span class="library-tip">支持跨分类全选，再次点击取消全选</span>
+                    </div>
+                    <div id="icon-library" class="library"></div>
+                </section>
+            </section>
         </div>
     </main>
 
@@ -152,6 +232,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=0190b659765c"></script>
+    <script type="module" src="./admin.mjs?v=8b62a2b06164"></script>
 </body>
 </html>
