@@ -79,6 +79,22 @@ test('新增分类：清理文件夹名、可带显示标题，重名/隐藏目�
   assert.equal(validateCategoryTitle('题'.repeat(120)).length, 120);
 });
 
+test('分类命名：空格、连字符与中文可直接使用；文件夹名与显示标题可分开设置并原样往返', () => {
+  // 方式一：文件夹名直接使用带中文的完整标题（也是上传页“新建分类”未登记时的默认表现）
+  let result = addCategoryEntry([], '  xxxxx - 新分类  ', '');
+  assert.deepEqual(result.entry, { name: 'xxxxx - 新分类', title: 'xxxxx - 新分类', registered: true });
+  assert.equal(result.registeredExisting, false);
+  assert.deepEqual(parseCategoryTitles(serializeCategoryTitles(result.entries)), [{ name: 'xxxxx - 新分类', title: 'xxxxx - 新分类', registered: true }]);
+  // 方式二（推荐）：短文件夹名 + 独立的中文显示标题
+  result = addCategoryEntry([], 'xxxxx', 'xxxxx - 新分类');
+  assert.deepEqual(result.entry, { name: 'xxxxx', title: 'xxxxx - 新分类', registered: true });
+  const text = serializeCategoryTitles(result.entries);
+  assert.match(text, /"xxxxx": "xxxxx - 新分类"/);
+  assert.deepEqual(parseCategoryTitles(text), [{ name: 'xxxxx', title: 'xxxxx - 新分类', registered: true }]);
+  // 标题允许不同字符（中文/空格/连字符等），不会改变真实文件夹键，也不会被截断
+  assert.deepEqual(addCategoryEntry([], 'my-tools', '我的工具 - 新分类').entry, { name: 'my-tools', title: '我的工具 - 新分类', registered: true });
+});
+
 test('保存分类：生成有序 JSON（2 空格缩进 + 换行），所有条目登记并校验，任何非法标题整体拒绝', () => {
   const entries = [
     { name: 'Zeta', title: 'Zeta - 最后', registered: true },

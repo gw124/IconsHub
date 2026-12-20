@@ -393,12 +393,17 @@ async function loadWorkspace(preferredCategory = null) {
   updateActionButtons();
 }
 
+/** 下拉框显示与前台分类标题一致的文字；option.value 仍保留真实文件夹名作为上传路径键。 */
+function categoryDisplayTitle(name) {
+  return state.categorySavedEntries.find((entry) => entry.name === name)?.title || name;
+}
+
 function renderCategorySelect(preferredCategory) {
   const select = $('category-select');
   select.textContent = '';
   for (const name of state.categorySavedNames) {
     const count = state.categories.find((category) => category.name === name)?.count || 0;
-    const option = el('option', '', `${name}（${count}）`);
+    const option = el('option', '', `${categoryDisplayTitle(name)}（${count}）`);
     option.value = name;
     select.appendChild(option);
   }
