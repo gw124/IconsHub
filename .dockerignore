@@ -1,0 +1,19 @@
+# 只把构建所需源码与资源送入 BuildKit 上下文
+.git
+.github
+.gitignore
+node_modules
+dist
+npm-debug.log*
+*.log
+.DS_Store
+.env
+.env.*
+
+# 构建期生成物由容器内 npm run build 重新产生
+src/generated
+admin/config.js
+
+# 与本镜像构建无关的文档/部署目录
+docker-compose.yml
+cloudflare-worker

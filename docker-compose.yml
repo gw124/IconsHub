@@ -1,0 +1,13 @@
+services:
+  iconshub:
+    image: ${ICONSHUB_IMAGE:-ghcr.io/gw124/iconshub}:${ICONSHUB_TAG:-latest}
+    container_name: iconshub
+    restart: unless-stopped
+    ports:
+      # 左边是宿主机端口；Docker 容器内 Nginx 固定监听 8080（非 root）
+      - "${ICONSHUB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true

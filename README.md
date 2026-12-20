@@ -10,7 +10,7 @@
 - **Gallery 同款两行式 Footer**：第一行版权 / 站点名 / Powered by Wen；第二行可配置的社交图标链接，以及随登录状态切换的 `Login` / `Settings` / `Exit`。
 - **Gallery 同款站内后台 `/admin/`**：GitHub OAuth 登录后可在线上传图标（拖拽 / 多选、新建分类、同名自动追加序号）、按分类查看并批量删除现有图标，以及修改站点设置、四区域在线字体、页脚社交链接；所有改动一次提交到 GitHub 并自动触发构建发布，支持发布状态反馈与非法输入整体拒绝。
 - **轻量构建**：构建期把 `config.yml` 转成前台运行配置，浏览器不再解析 YAML；构建期图片优化只改发布副本，主仓原图保持不变。
-- **自动化**：push `main` → 校验配置与单元测试 → 扫描图标更新 `public/db.json` → 构建 → 部署到 `Web` 分支。
+- **自动化**：push `main` → 校验配置与单元测试 → 扫描图标更新 `public/db.json` → 构建 → 部署到 `Web` 分支；同一更新也会构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布到 GHCR。
 
 ## 快速开始
 
@@ -36,6 +36,28 @@ npm test
 | `npm run optimize-images` | 仅优化已构建的 `dist/icon/` 位图（不影响主仓原图） |
 | `npm run config:validate` | 校验 `config.yml` / 分类标题 / 分类隐藏名单 / 页脚图标库 |
 | `npm test` | 运行 `node:test` 单元测试（无需浏览器） |
+
+## Docker 部署
+
+每次推送 `main`（包括后台上传图标、分类或设置产生的提交），`Publish Docker Image` 工作流都会重新构建并推送多架构镜像；推送 `v*` 标签时额外发布语义化版本标签。镜像为多阶段构建：Node 22 中执行配置校验、单元测试与生产构建，运行镜像仅含非 root 的 Nginx 和 `dist/` 静态文件（无需 Node 运行时）。
+
+```bash
+# 直接拉取运行（容器内监听 8080，默认映射到宿主机 8080）
+docker run -d --name iconshub --restart unless-stopped -p 8080:8080 ghcr.io/gw124/iconshub:latest
+
+# 或使用仓库内的 Compose（默认只读根文件系统、非 root、带健康检查）
+docker compose up -d
+docker compose pull && docker compose up -d   # 后续更新镜像
+
+# 自定义宿主机端口
+ICONSHUB_PORT=18080 docker compose up -d
+```
+
+- 镜像地址：`ghcr.io/gw124/iconshub`，支持 `linux/amd64` / `linux/arm64`。
+- 标签：`main` 分支提交发布 `latest`、`main`、`sha-<短提交>`；`git tag v1.2.3 && git push origin v1.2.3` 额外发布 `v1.2.3`、`1.2.3`、`1.2` 与对应 `sha-` 标签。工作流也可在 Actions 页面手动触发。
+- 健康检查：`GET /healthz` 返回 `200 ok`；`db.json` 与 `service-worker.js` 不缓存，带指纹的 JS/CSS 与图标按静态缓存策略提供，缺失图片返回 404 而不是回退到首页。
+- 镜像构建参数：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`、`GITHUB_REPOSITORY`。工作流自动读取仓库 Actions Variables 并将后台 OAuth 公开配置烘焙进镜像；Fork 或自建域名时设置自己的 Variables 后打标签即可。本仓库发布的工作流固定绑定生产配置，直接用于 `icons.gw124.com`；若从 `localhost` 或其它域名访问后台 OAuth，需要用自己的回调地址重新构建镜像。
+- 容器仅提供静态页面与图标链接，账号登录仍在浏览器通过 GitHub OAuth 完成；镜像不保存 Token、Client Secret 或外部数据库，也不包含原始大图。CI 发布权限仅使用临时 `GITHUB_TOKEN`（`contents: read`、`packages: write`），不依赖仓库 Secrets。
 
 ## 配置：`config.yml`
 
@@ -141,6 +163,8 @@ public/icon/
 │   └── vendor/js-yaml.mjs         # 浏览器端 YAML 解析/序列化（MIT，仅 vendor 此文件）
 ├── assets/icons/footer-icons.json # 与 Gallery 同源的 224 个页脚图标（CC BY 4.0，来源见同目录 README）
 ├── cloudflare-worker/iconshub-oauth/ # GitHub OAuth Worker + 部署说明
+├── Dockerfile / docker-compose.yml / docker/nginx.conf # 多阶段镜像、只读非 root 容器与 Nginx 站点配置
+├── .github/workflows/             # build.yml（校验/Pages）+ docker.yml（GHCR 多架构发布）
 ├── public/                        # index.html、service-worker.js、db.json、icon/ 等静态资源
 ├── scripts/
 │   ├── build-runtime-config.mjs   # config.yml → src/generated/site-config.json
