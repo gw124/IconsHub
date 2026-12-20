@@ -1,14 +1,7 @@
 <template>
-  <router-view/>
+  <IndexPage />
 </template>
 
-<style lang="scss">
-html,
-body,
-#app {
-  height: 100%;
-  width: 100%;
-  margin: 0;
-	padding: 0;
-}
-</style>
+<script setup lang="ts">
+import IndexPage from './views/index.vue';
+</script>

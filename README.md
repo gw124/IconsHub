@@ -1,0 +1,168 @@
+# IconsHub
+
+简洁的在线图标库：浏览、搜索图标，点击即可复制 **直连** 或 **CDN** 链接，方便 NAS 仪表板、导航页等场景直接引用。
+
+![IconsHub 首页](public/screenshot.png)
+
+## 特性
+
+- **简洁的界面**：中性配色、吸顶搜索栏、分类筛选、数字友好的名称排序、原生懒加载与失败占位；桌面 / 平板 / 手机自适应，支持键盘操作与 `prefers-reduced-motion`。
+- **直连 / CDN 开关**：首页工具栏直接切换复制线路，选择保存在浏览器本地；直连地址始终基于当前站点解析（兼容 `user.github.io/IconsHub/` 子路径），CDN 地址默认按当前仓库与发布分支生成 jsDelivr 链接。
+- **Gallery 同款两行式 Footer**：第一行版权 / 站点名 / Powered by Wen；第二行可配置的社交图标链接，以及随登录状态切换的 `Login` / `Settings` / `Exit`。
+- **Gallery 同款站内后台 `/admin/`**：GitHub OAuth 登录后在线修改站点设置、四区域在线字体、页脚社交链接，保存即提交 `config.yml` 并自动触发构建发布；支持发布状态反馈与非法输入整体拒绝。
+- **轻量构建**：构建期把 `config.yml` 转成前台运行配置，浏览器不再解析 YAML；构建期图片优化只改发布副本，主仓原图保持不变。
+- **自动化**：push `main` → 校验配置与单元测试 → 扫描图标更新 `public/db.json` → 构建 → 部署到 `Web` 分支。
+
+## 快速开始
+
+需要 Node.js ≥ 18.17（推荐 20 / 22）。
+
+```bash
+npm install
+npm run dev        # 本地开发：http://localhost:8080
+npm run build      # 生成 dist/（含静态后台 dist/admin/）
+npm run config:validate
+npm test
+```
+
+`npm run dev` / `npm run build` 会先运行 `scan-icons` 和 `build:config`，因此 `src/generated/site-config.json` 总与当前 `config.yml`、`category-titles.json`、`assets/icons/footer-icons.json` 保持一致（该生成目录已加入 `.gitignore`）。
+
+| 脚本 | 作用 |
+| --- | --- |
+| `npm run dev` | 扫描图标 → 生成运行配置 → 启动 Vue CLI 开发服务器 |
+| `npm run build` | 扫描图标 → 生成运行配置 → 构建前台 → 生成 `dist/admin/` → 优化 `dist/icon/` 发布副本 |
+| `npm run scan-icons` | 扫描 `public/icon/<分类>/` 重新生成 `public/db.json` |
+| `npm run watch` | 监听 `public/icon/` 变化并自动重新扫描（开发辅助） |
+| `npm run build:config` | 仅重新生成前台运行配置 |
+| `npm run build:admin` | 仅把 `admin/` 复制到 `dist/admin/` 并注入公开配置、内容指纹 |
+| `npm run optimize-images` | 仅优化已构建的 `dist/icon/` 位图（不影响主仓原图） |
+| `npm run config:validate` | 校验 `config.yml` / 分类标题 / 页脚图标库 |
+| `npm test` | 运行 `node:test` 单元测试（无需浏览器） |
+
+## 配置：`config.yml`
+
+`config.yml` 是唯一配置源。`deployment`（部署分支与域名）建议手工维护，其余展示设置（包括复制线路与 CDN 地址）可在 `/admin/` 修改。
+
+```yaml
+site:
+  title: "Icons Hub"                 # 首页标题、浏览器标签页标题
+  description: "..."                 # 首页描述 / meta description
+deployment:
+  branch: "Web"                      # GitHub Pages 发布分支，也是默认 CDN 路径里的分支
+  domain: "icons.gw124.com"          # 自定义域名（CNAME）
+copyright:
+  startDate: "2025-01-01"            # 起始日期（后台按“起始年份”编辑）；留空从今年开始
+  autoRange: true                    # true：2025-2026；false：只显示起始年份
+footer:
+  websiteText: "ICONS.GW124.COM"     # 页脚第一行站点名称
+  websiteUrl: "https://github.com/GWen124/IconsHub"
+footer-social:                        # 页脚第二行（与 Gallery 的 footer-social 结构完全一致）
+  secondLineEnabled: true
+  links:
+    - { name: "Github", url: "https://github.com/GWen124", icon: "Github", enabled: true }
+    # name / url / icon / enabled，最多 50 项；icon 取值见 assets/icons/footer-icons.json
+cdn:
+  defaultMode: "cdn"                 # 访客首次访问默认线路：cdn 或 direct
+  baseUrl: ""                        # 留空自动生成（见下）；填写时末尾不要带 /
+# fonts:                             # 可选；省略时四区域默认「Inter + 系统默认中文字体」
+#   header: { fontA: "", fontB: "Inter" }   # fontA 中文/主字体，fontB 英文/数字字体（排在最前）
+#   cards:  { fontA: "", fontB: "Inter" }
+#   global: { fontA: "", fontB: "Inter" }
+#   footer: { fontA: "", fontB: "Inter" }
+```
+
+- **CDN 自动地址**：`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon`。仓库坐标优先取 `ICONSHUB_ADMIN_REPO`、其次 `GITHUB_REPOSITORY`、再其次 `package.json` 的 `repository`，最后回退 `gw124/IconsHub`。Fork 后无需改代码。
+- **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
+- **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
+- 旧的 `public/config.yml`、`public/category-titles.json` 副本已移除，避免与根目录源文件不同步。
+
+## 图标管理
+
+```text
+public/icon/
+├── Common/                  # 分类文件夹名即分类键
+├── Self-Hosted Services/
+├── Virtual Private Network/
+├── Personal Assets/
+└── Uncategorized/
+```
+
+- 支持 `.png` / `.jpg` / `.jpeg` / `.svg` / `.webp` / `.ico`（本次修复了 `.ico` 被扫描器忽略导致 `樂_ICO.ico` 未收录的问题；当前共 **5 个分类、183 个图标**）。
+- 分类顺序与中文标题由 `category-titles.json` 控制；未登记的分类排在最后。`public/db.json` 由 `scripts/scan-icons.js` 自动生成并提交，不要手工编辑。
+- 文件名允许中文、空格、`+`、`.`；复制链接时逐段 `encodeURIComponent`，例如 `Personal Assets/及時行樂Logo_A.png` → `Personal%20Assets/%E5%8F%8A...png`。个别历史文件名带重复扩展名（`Github-actions_B.png.png`），页面展示时去掉末尾图片扩展名，但复制的地址保留真实文件名。
+- 同目录下同名不同扩展名（如 `Myicon.png` 与 `Myicon.svg`）都会保留，前端以完整相对路径作为 key，不再出现重复 key。
+- **发布期图片优化**：`npm run build` 的最后一步（`scripts/optimize-images.js`，依赖 `sharp`）只处理 `dist/icon/` 里超过 120KB 或最长边大于 1024 的 PNG/JPEG：最长边缩到 512（不放大）、PNG 调色板量化 + 最高压缩、JPEG 使用 mozjpeg，只有更小时才替换发布副本；SVG / ICO 不处理，仓库原图不改。当前 30 张图从约 46.6MB 降到约 1.7MB，`dist/icon` 约 7.7MB（主仓 `public/icon` 仍约 53MB）。需要全尺寸原图时直接从 `main` 的 `public/icon/` 获取。
+
+## 站内后台 `/admin/`
+
+后台照搬 [Gallery](https://github.com/gw124/Gallery) 的单管理员方案：GitHub OAuth App → Cloudflare Worker 换 token 并校验管理员白名单 → 浏览器持有管理员自己的 token 调用 GitHub Git Data API → 提交 `config.yml` 到 `ICONSHUB_CONTENT_BRANCH`（默认 `main`）→ 原有 `build.yml` 自动重新构建并部署。
+
+| 分区 | 可编辑内容 |
+| --- | --- |
+| 站点设置 | 网站标题、网站描述、页脚名称 / 链接、版权起始年份、默认复制线路（CDN / 直连）、自定义 CDN 基地址 |
+| 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
+| 页脚 | 第二行公开链接总开关、每项显示 / 隐藏、上移 / 下移、删除、新增（最多 50）、224 个 xicon 图标选择器（支持中文别名搜索） |
+
+保存行为：
+
+- 校验失败（如空标题、危险协议 `javascript:`、非法年份、CSS 注入字符）会在页面提示且**不调用任何写接口**；未修改任何设置时提示“设置没有变化”，不产生空提交。
+- 提交后页面轮询 GitHub Actions，与提交 SHA 精确匹配并显示 `正在保存 → 已提交/等待构建 → 已排队 → 正在构建并部署 → 已发布上线`。YAML 写回保留 `deployment` 与未知字段；注释会被 YAML 序列化器移除属正常现象。
+- 登录需要一次性配置 OAuth App、Worker 与仓库 Variables，完整步骤见 [cloudflare-worker/iconshub-oauth/README.md](cloudflare-worker/iconshub-oauth/README.md)。未配置时 `/admin/` 安全地显示“尚未完成配置”的提示，前台不显示 `Login`；只配置了 Client ID 或 Worker URL 之一时前台显示 `Login` 但指向 `/admin/` 的配置提示。
+- Footer 登录态读取 `localStorage` 的 `iconshub_admin_github_auth_v1`：未登录显示 `Login`，登录后显示 `Settings` 与 `Exit`，跨标签页通过 `storage` 事件同步；`Exit` 确认后清除本地凭据（与 Gallery 相同的单管理员边界，不是多用户权限系统）。
+
+构建期公开配置：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`。`dist/admin/config.js` 只含这些公开值；Client Secret / Token 永远不会进入构建产物或仓库。
+
+## 自动部署
+
+`.github/workflows/build.yml` 在 push `main` 或手动触发时：
+
+1. `npm ci`（Node 22）
+2. `npm run config:validate`、`npm test`
+3. 读取 `config.yml` 的 `deployment.domain` / `deployment.branch`（手动触发的输入优先，且通过环境变量传递，避免拼进 shell）
+4. `npm run scan-icons`，若 `public/db.json` 有变化则用 `github-actions[bot]` 自动提交 `[skip ci]`
+5. `npm run build`
+6. `peaceiris/actions-gh-pages@v4` 把 `dist/` 发布到 `Web` 分支并写入 `CNAME`
+
+工作流声明 `permissions: contents: write`（自动提交与推送发布分支需要）。若仓库开启了分支保护或关闭了 Actions 写权限，需要在仓库设置中允许 `GITHUB_TOKEN` 写入。jsDelivr 的 `@Web` 链接在分支更新后有缓存延迟，直连地址则随 Pages 发布更新。
+
+## 目录结构
+
+```text
+├── admin/                         # 静态管理后台源码（原生 ES Modules，无框架依赖）
+│   ├── index.html / admin.css / admin.mjs
+│   ├── lib/                       # github.mjs / settings.mjs / footer-settings.mjs / font-settings.mjs
+│   └── vendor/js-yaml.mjs         # 浏览器端 YAML 解析/序列化（MIT，仅 vendor 此文件）
+├── assets/icons/footer-icons.json # 与 Gallery 同源的 224 个页脚图标（CC BY 4.0，来源见同目录 README）
+├── cloudflare-worker/iconshub-oauth/ # GitHub OAuth Worker + 部署说明
+├── public/                        # index.html、service-worker.js、db.json、icon/ 等静态资源
+├── scripts/
+│   ├── build-runtime-config.mjs   # config.yml → src/generated/site-config.json
+│   ├── build-admin.mjs            # admin/ → dist/admin/ + config.js + 内容指纹
+│   ├── lib/runtime-config.mjs     # 运行配置归一化纯函数（有测试）
+│   ├── optimize-images.js         # 发布期图片优化
+│   ├── scan-icons.js              # 图标目录 → public/db.json
+│   ├── simple-watch.js            # 开发监听
+│   └── validate-config.mjs        # 配置校验
+├── src/
+│   ├── views/index.vue            # 首页（简洁风格、搜索/筛选、直连/CDN 开关、两行式 Footer）
+│   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts
+│   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
+│   └── types.ts / siteConfig.ts / main.ts / App.vue
+├── tests/                         # node:test：后台库、运行配置、优化器（30 项）
+├── config.yml / category-titles.json / package.json / vue.config.js
+```
+
+## 维护说明（相对旧版的主要修复）
+
+- **配置解析**：旧前端手写 YAML 解析把所有值当字符串，`autoRange: false` 会被当成真值；现在构建期用 `js-yaml` 的 Core Schema 解析并生成类型正确的运行配置。旧的 `config:validate` 仍要求已删除的 `authorText/authorUrl` 必然失败，现已复用与后台一致的校验器。
+- **复制链接**：旧实现用 `window.location.href.substr(0, length - 2)` 拼直连地址，对查询串 / 非 `#/` 路径 / 子路径部署都不稳，也没有 URL 编码；现在全部用 `new URL(..., document.baseURI)` + 逐段编码，并有单元/浏览器验证。硬编码在原组件里的 `gw124/IconsHub@Web` CDN 地址移入配置，Fork 自动适配。
+- **交互缺陷**：旧卡片名称区无条件 `window.open(item.course)`，而 `course` 恒为空字符串，点击名称会额外弹出空白标签页并连带复制；新版整张卡片是一个可键盘操作的按钮，只复制链接。旧 `cdnValue` 开关被注释、状态永远为 `true`；新版是可见的直连 / CDN 分段开关并持久化。重复 `:key="item.name"`（`Myicon.png`/`.svg`）改为完整路径 key。
+- **加载与失败态**：加载中显示骨架屏；读取 `db.json` 失败显示错误与“重新加载”（旧实现静默失败并误报“暂未收录”）；图片加载失败显示占位图标。
+- **体积与依赖**：移除未使用的 Element Plus、Vuex、vue-router、vue-class-component、vue-clipboard3 等依赖（主入口 JS+CSS：原始体积约 1.35MB → 约 220KB，gzip 后约 359KB → 约 77KB）；修复 `vue.config.js` 中依赖了未安装的 `url-loader/file-loader` 的覆盖规则与从未安装插件的死 `pwa` 配置；清理不再引用的 `src/assets` 图片与重复的 `scanIconsDynamically/fetchData`。
+- **Service Worker**：注册路径、预缓存路径改为相对当前站点目录，兼容子路径部署；缓存版本升级为 v2 并清理旧缓存，仅处理 GET 同源请求，避免旧缓存长期残留。
+- **部署工作流**：升级 Actions 与 Node 版本、显式声明 `permissions`、补充校验与测试步骤、移除不存在的 `public/config.yml` 等自动提交路径；修复手动输入直接拼进 shell 的注入/引号风险。
+- **数据**：`.ico` 纳入扫描；发布期压缩大图且不修改原图；旧的 `optimize-images.js` 会生成 `.webp` 副本却不被使用、且会被扫描成重复图标，已重写。
+
+## License
+
+代码以仓库内 [LICENSE](LICENSE)（MIT）为准。`assets/icons/footer-icons.json` 来自 `@vicons/fa`（CC BY 4.0），详见 [assets/icons/README.md](assets/icons/README.md)；`admin/vendor/js-yaml.mjs` 为 js-yaml 4.1.0（MIT），许可证见同目录 `js-yaml.LICENSE`。

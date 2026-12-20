@@ -1,1000 +1,1198 @@
 <template>
-	<div class="icon-wrapper">
-		<!-- 返回顶部 -->
-		<el-backtop target=".icon-wrapper" :right="100" :bottom="100"/>
-		
-		<!-- 头部 -->
-		<div class="icon-head">
-			<h1 class="icon-head_title">{{ appConfig.site.title }}</h1>
-			<h4 class="icon-head_txt">
-				{{ appConfig.site.description }}
-			</h4>
-			<div class="icon-head_stats">
-				共 {{ totalCategories }} 个分类 · {{ totalIcons }} 个图标
-				<span v-if="currentCategories !== totalCategories">
-      · 当前显示 {{ currentCategories }} 个分类 · {{ currentIcons }} 个图标
-    </span>
-			</div>
-			<!--<ul>-->
-			<!--	<li>特点：一致的设计风格，高清图标（尺寸：512x512px）。</li>-->
-			<!--	<li>使用地点：个人仪表板</li>-->
-			<!--	<li>使用方法：单击图标，然后将图标下载到您的设备，然后将其上传到您的仪表板。</li>-->
-			<!--	<li>我做了什么：我给它们添加了边框，并重新设计了像素，使它们具有一致的风格和高清晰度（图标来自互联网，版权属于原作者。如果它侵犯了您的权利，请告诉我，我会立即删除它们）。</li>-->
-			<!--</ul>-->
-			
-			<!--<div class="icon-head_switch">-->
-			<!--	<el-switch-->
-			<!--		v-model="cdnValue"-->
-			<!--		inline-prompt-->
-			<!--		active-text="CDN"-->
-			<!--		inactive-text="域名"-->
-			<!--		style="&#45;&#45;el-switch-on-color: #6366f1; &#45;&#45;el-switch-off-color: #ccc"-->
-			<!--	/>-->
-			<!--</div>-->
-		</div>
-		
-		<!-- 搜索部分 -->
-		<div class="icon-search-wrapper">
-			<div class="icon-search-content">
-				<el-input
-					v-model="data.search"
-					class="icon-search"
-					clearable
-					placeholder="搜索图标"
-					size="large"
-				>
-					<!--@keyup.enter="iconSearch"-->
-					<template #prepend>
-						<el-select
-							class="icon-select"
-							v-model="data.selectValue"
-							placeholder="全部"
-							size="large"
-							filterable
-							clearable
-						>
-							<!--@change="selectSearch"-->
-							<el-option
-								v-for="(item, index) in selectData"
-								:key="index"
-								:label="item.label"
-								:value="item.value"
-							></el-option>
-						</el-select>
-					</template>
-				</el-input>
-			</div>
-		</div>
-		
-		<!-- 图片展示 -->
-		<div class="icon-show-wrapper">
-			<!-- 外层循环遍历分类 -->
-			<div
-				class="icon-show-block"
-				v-for="(items, category) in data.iconData"
-				:key="category"
-			>
-				<!-- 分类标题 -->
-				<div class="icon-show-header">
-					<div class="icon-show-header_title">{{ formatCategoryTitle(category) }}</div>
-					<div class="icon-show-header_num">{{ items.length }} {{ pluralize(items.length) }}</div>
-					<div class="icon-show-header_line"></div>
-				</div>
-				
-				<div class="card">
-					<!-- 内层循环遍历当前分类下的项目 -->
-					<div
-						v-for="item in items"
-						:key="item.name"
-						class="card_content"
-						@click="copyIconUrl(category + '/' + item.name + (item.ext || (item.type === 'svg' ? '.svg' : '.png')))"
-					>
-						<el-tooltip
-							class="item"
-							effect="light"
-							placement="top"
-						>
-							<template #content> {{ getItemContent(item) }}</template>
-							<!--<template #content>-->
-							<el-image
-								class="card_img"
-								:src="data.publicPath + 'icon/' + category + '/' + item.name + (item.ext || (item.type === 'svg' ? '.svg' : '.png'))"
-								lazy
-								fit="contain"
-								loading="lazy"
-								:intersection-observer="{ threshold: 0.1 }"
-							>
-								<template #placeholder>
-									<div class="image-placeholder">
-										<div class="loading-spinner"></div>
-									</div>
-								</template>
-								<template #error>
-									<div class="image-error">加载失败</div>
-								</template>
-							</el-image>
-						</el-tooltip>
-						<div class="card_content_txt" @click="openUrl(item.course)" :class="item.course !== '' ? 'card_content_course' : ''">
-							{{ item.name }}
-						</div>
-					</div>
-				</div>
-			
-			
-			</div>
-			
-			<div v-if="Object.keys(data.iconData).length === 0" class="no-result">
-				暂未收录相对应的图标哦 ~~~
-			</div>
-		</div>
-		
-		<!-- 页脚 -->
-		<footer class="footer">
-			<div class="footer-divider"></div>
-			<div class="footer-line">
-				Copyright © {{ copyrightYear }} <a :href="appConfig.footer.websiteUrl" target="_blank" rel="noopener noreferrer">{{ appConfig.footer.websiteText }}</a> • Powered by <a href="https://gw124.top/" target="_blank" rel="noopener noreferrer">Wen</a>
-			</div>
-		</footer>
-	
-	</div>
+  <div class="page">
+    <header class="hero">
+      <span class="hero-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity=".5"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity=".5"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+      </span>
+      <h1 class="hero-title">{{ config.site.title }}</h1>
+      <p v-if="config.site.description" class="hero-desc">{{ config.site.description }}</p>
+      <p v-if="loading" class="hero-meta">正在加载图标…</p>
+      <p v-else-if="!loadError" class="hero-meta">
+        <span><strong>{{ totalIcons }}</strong> 个图标</span>
+        <span class="meta-dot" aria-hidden="true">·</span>
+        <span><strong>{{ totalCategories }}</strong> 个分类</span>
+        <template v-if="isFiltering">
+          <span class="meta-dot" aria-hidden="true">·</span>
+          <span class="meta-filtered">筛选出 {{ currentIcons }} 个</span>
+        </template>
+      </p>
+      <p v-if="!loading && !loadError && totalIcons > 0" class="hero-hint">点击图标，复制当前线路的链接</p>
+    </header>
+
+    <div class="shell controls">
+      <div class="toolbar">
+        <label class="search-field">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <span class="sr-only">搜索图标</span>
+          <input
+            v-model="search"
+            class="search-input"
+            type="search"
+            placeholder="搜索图标名称…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            :disabled="loading || Boolean(loadError) || totalIcons === 0"
+          />
+          <button v-if="search" type="button" class="search-clear" aria-label="清空搜索" title="清空搜索" @click="search = ''">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </label>
+
+        <div class="select-field">
+          <span class="sr-only">按分类筛选</span>
+          <select v-model="selectedCategory" class="category-select" aria-label="按分类筛选" :disabled="loading || Boolean(loadError) || totalCategories === 0">
+            <option value="">全部分类</option>
+            <option v-for="category in categories" :key="category" :value="category">{{ formatCategoryTitle(category) }}（{{ rawData[category].length }}）</option>
+          </select>
+          <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+        </div>
+
+        <div class="mode-field">
+          <span class="mode-label" id="copy-mode-label">复制线路</span>
+          <div class="segmented" role="group" aria-labelledby="copy-mode-label">
+            <button type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
+            <button type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <main class="shell library" :aria-busy="loading">
+      <div v-if="loading" class="skeleton" aria-hidden="true">
+        <div class="skeleton-head"><span></span></div>
+        <div class="skeleton-grid">
+          <div v-for="n in 18" :key="n" class="skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-name"></span></div>
+        </div>
+        <span class="sr-only">正在加载图标数据</span>
+      </div>
+
+      <div v-else-if="loadError" class="state" role="alert">
+        <span class="state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/><path d="M10.3 3.8 2.6 17.2A1.9 1.9 0 0 0 4.3 20h15.4a1.9 1.9 0 0 0 1.7-2.8L13.7 3.8a1.9 1.9 0 0 0-3.4 0Z"/></svg>
+        </span>
+        <p class="state-title">图标数据加载失败</p>
+        <p class="state-desc">无法读取图标目录（{{ loadError }}），请检查网络后重试。</p>
+        <button type="button" class="state-action" @click="loadIcons">重新加载</button>
+      </div>
+
+      <div v-else-if="totalIcons === 0" class="state">
+        <span class="state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><path d="M17 14v6M14 17h6"/></svg>
+        </span>
+        <p class="state-title">还没有收录任何图标</p>
+        <p class="state-desc">把图标文件放进 public/icon/&lt;分类&gt;/ 后，会在下次构建时自动收录。</p>
+      </div>
+
+      <div v-else-if="currentIcons === 0" class="state">
+        <span class="state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="M8.5 11h5"/></svg>
+        </span>
+        <p class="state-title">没有找到匹配的图标</p>
+        <p class="state-desc">换个关键词试试，或清空当前的搜索与分类筛选。</p>
+        <button type="button" class="state-action" @click="clearFilters">清空筛选</button>
+      </div>
+
+      <template v-else>
+        <section v-for="category in displayedCategories" :key="category" class="category" :aria-label="formatCategoryTitle(category)">
+          <div class="category-head">
+            <h2 class="category-title">{{ formatCategoryTitle(category) }}</h2>
+            <span class="category-count">{{ filtered[category].length }}</span>
+            <span class="category-line" aria-hidden="true"></span>
+          </div>
+          <ul class="icon-grid">
+            <li v-for="item in filtered[category]" :key="cardKey(category, item)">
+              <button
+                type="button"
+                class="icon-card"
+                :class="{ 'is-copied': copiedKey === cardKey(category, item) }"
+                :title="`${iconFileName(item)} · 点击复制${modeName}链接`"
+                :aria-label="`复制 ${displayIconName(item)} 的${modeName}链接`"
+                @click="copyIcon(category, item)"
+              >
+                <span class="icon-visual">
+                  <img
+                    v-if="!failedKeys.has(cardKey(category, item))"
+                    :src="directIconUrl(category, item)"
+                    :alt="displayIconName(item)"
+                    width="56"
+                    height="56"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                    @error="markImageFailed(cardKey(category, item))"
+                  />
+                  <svg v-else class="icon-fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="9" cy="9" r="1.4"/><path d="m20.5 15-3.8-3.8a1.4 1.4 0 0 0-2 0L6 20"/></svg>
+                </span>
+                <span class="icon-name">{{ displayIconName(item) }}</span>
+                <span v-if="copiedKey === cardKey(category, item)" class="copied-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
+      </template>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-content footer-copyright">
+        <span class="footer-copy-group">Copyright © {{ copyrightYear }} <a :href="config.footer.websiteUrl" target="_blank" rel="noopener noreferrer" class="footer-inline-link footer-site-link">{{ config.footer.websiteText }}</a></span>
+        <span class="footer-sep" aria-hidden="true">•</span>
+        <span class="footer-power-group">Powered by <a href="https://gw124.com/" target="_blank" rel="noopener noreferrer" class="footer-inline-link footer-powered-link">Wen</a></span>
+      </div>
+      <nav v-if="hasSecondLine" class="footer-second-line" aria-label="页脚链接">
+        <a v-for="(link, index) in config.footerLinks" :key="`${link.name}-${index}`" :href="link.url" target="_blank" rel="noopener noreferrer" class="footer-link">
+          <span class="footer-link-icon" aria-hidden="true" v-html="link.iconHtml"></span><span>{{ link.name }}</span>
+        </a>
+        <template v-if="config.admin.visible">
+          <a v-if="showLogin" :href="config.admin.loginHref" class="footer-link footer-action" data-footer-auth="login" :data-oauth-ready="config.admin.oauthReady ? '1' : '0'" title="使用 GitHub 登录 IconsHub 管理后台">
+            <span class="footer-link-icon" aria-hidden="true" v-html="config.admin.icons.login"></span><span>Login</span>
+          </a>
+          <template v-if="showAdminTools">
+            <a href="admin/" class="footer-link footer-action" data-footer-auth="settings" title="打开 IconsHub 管理后台">
+              <span class="footer-link-icon" aria-hidden="true" v-html="config.admin.icons.settings"></span><span>Settings</span>
+            </a>
+            <button type="button" class="footer-link footer-action" data-footer-auth="logout" title="退出管理员登录" @click="exitAdmin">
+              <span class="footer-link-icon" aria-hidden="true" v-html="config.admin.icons.logout"></span><span>Exit</span>
+            </button>
+          </template>
+        </template>
+      </nav>
+    </footer>
+
+    <Transition name="fade">
+      <button v-if="showBacktop" type="button" class="backtop" aria-label="返回顶部" title="返回顶部" @click="scrollToTop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
+      </button>
+    </Transition>
+
+    <Transition name="toast">
+      <div v-if="toast.visible" class="toast" :class="{ 'is-error': toast.type === 'error' }" :role="toast.type === 'error' ? 'alert' : 'status'" aria-live="polite">
+        <svg v-if="toast.type !== 'error'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+        <span>{{ toast.message }}</span>
+      </div>
+    </Transition>
+  </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref, reactive, onMounted, computed } from "vue";
-import { ElMessage } from "element-plus";
-import clipboard3 from "vue-clipboard3";
-import { loadConfig, type AppConfig } from "../utils/configLoader";
-import { formatCopyrightYear, type CopyrightConfig } from "../utils/copyright";
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { siteConfig } from '../siteConfig';
+import type { CopyMode, IconItem, IconMap } from '../types';
+import { formatCopyrightYear } from '../utils/copyright';
+import {
+  directIconUrl,
+  displayIconName,
+  iconFileName,
+  isCopyMode,
+  pickIconUrl,
+  buildIconUrls,
+  readStoredCopyMode,
+  writeStoredCopyMode,
+} from '../utils/iconUrl';
+import { copyText } from '../utils/clipboard';
 
-export default defineComponent({
-	setup() {
-		const {toClipboard} = clipboard3();
-		const cdnValue = ref(true);
-		
-		// 应用配置
-		const appConfig = ref<AppConfig>({
-			site: { title: "IconsHub", description: "提供在线图标链接，用于个人NAS设备显示使用，禁止用于商业用途" },
-			deployment: { branch: "Web", domain: "icons.gw124.top" },
-			copyright: { startDate: "2025-01-01", autoRange: true },
-			footer: { websiteText: "ICONS.GW124.TOP", websiteUrl: "https://github.com/gw124/IconsHub" }
-		});
-		
-		// 版权年份
-		const copyrightYear = computed(() => {
-			return formatCopyrightYear(appConfig.value.copyright);
-		});
-		// 搜索数据
-		const data = reactive({
-			search: "", // 搜索框的值
-			selectValue: "", // 下拉框的值
-			publicPath: process.env.BASE_URL,
-			get iconData() { // 改为计算属性
-				return this.search || this.selectValue ? filteredData.value : rawData.value;
-			}
-		})
-		
-		// 下拉框数据
-		const selectData = ref<{ label: string; value: string }[]>([]);		// const selectData = reactive([
-		
-		// 原始数据存储
-		const rawData = ref<any>({}); // 新增：存储原始数据
-		
-		// 分类标题数据
-		const categoryTitles = ref<any>({});
+const config = siteConfig;
+const ADMIN_AUTH_KEY = 'iconshub_admin_github_auth_v1';
+const ADMIN_OAUTH_STATE_KEY = 'iconshub_admin_oauth_state_v1';
 
-		// 总分类数（所有分类的数量）
-		const totalCategories = computed(() => Object.keys(rawData.value).length);
+const rawData = ref<IconMap>({});
+const loading = ref(true);
+const loadError = ref('');
+const search = ref('');
+const selectedCategory = ref('');
+const mode = ref<CopyMode>(readStoredCopyMode(config.cdn.defaultMode));
+const copiedKey = ref('');
+const failedKeys = reactive(new Set<string>());
+const showBacktop = ref(false);
+const adminLoggedIn = ref(false);
+const toast = reactive<{ visible: boolean; message: string; type: 'success' | 'error' }>({ visible: false, message: '', type: 'success' });
 
-		// 总图标数（所有分类下的图标总数）
-		const totalIcons = computed(() => {
-			return Object.values(rawData.value).reduce((total: number, items: any) =>
-				total + items.length, 0
-			);
-		});
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-		// 当前显示分类数（过滤后的分类数量）
-		const currentCategories = computed(() => Object.keys(data.iconData).length);
+const copyrightYear = formatCopyrightYear(config.copyright);
+const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : '直连'));
 
-		// 当前显示图标数（过滤后的图标总数）
-		const currentIcons = computed(() => {
-			return Object.values(data.iconData).reduce((total: number, items: any) =>
-				total + items.length, 0
-			);
-		});
+/** 与旧版一致的名称排序：数字友好、大小写不敏感优先；同名不同扩展名（如 Myicon.png / Myicon.svg）按扩展名稳定排序。 */
+function compareIconNames(a: IconItem, b: IconItem): number {
+  return a.name.localeCompare(b.name, undefined, { numeric: true, caseFirst: 'upper' }) || String(a.ext || '').localeCompare(String(b.ext || ''));
+}
 
-		
-		/**
-		 * @Description 处理单复数形式
-		 */
-		const pluralize = (count: number) => {
-			return count === 1 ? 'Icon' : 'Icons'
-		}
-		
-		// 修改后的计算属性
-		const filteredData = computed(() => {
-			const searchTerm = data.search.toLowerCase();
-			const selectedCategory = data.selectValue;
-			
-			return Object.entries(rawData.value).reduce((acc, [category, items]) => {
-				// 分类过滤
-				if (selectedCategory && category !== selectedCategory) return acc;
-				
-				// 搜索过滤
-				const filteredItems = (items as any[]).filter(item =>
-					item.name.toLowerCase().includes(searchTerm)
-				);
-				
-				if (filteredItems.length > 0) {
-					acc[category] = filteredItems;
-				}
-				return acc;
-			}, {} as Record<string, any>);
-		});
-		
-		/**
-		 * @Description 读取分类标题配置
-		 */
-		const fetchCategoryTitles = async () => {
-			try {
-				const response = await fetch('category-titles.json');
-				if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-				const titles = await response.json();
-				categoryTitles.value = titles;
-			} catch (error) {
-				console.error('Error fetching category titles:', error);
-			}
-		};
+function normaliseDb(json: unknown): IconMap {
+  const result: IconMap = {};
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return result;
+  for (const [category, items] of Object.entries(json as Record<string, unknown>)) {
+    if (!category || !Array.isArray(items)) continue;
+    const valid = items.filter((item): item is IconItem => Boolean(item) && typeof (item as IconItem).name === 'string' && (item as IconItem).name.length > 0);
+    if (valid.length) result[category] = [...valid].sort(compareIconNames);
+  }
+  return result;
+}
 
-		/**
-		 * @Description 动态扫描图标文件夹并生成数据
-		 */
-		const scanIconsDynamically = async () => {
-			try {
-				console.log('🔍 动态扫描图标文件夹...');
-				
-				// 这里我们使用一个简化的方法
-				// 实际项目中，您可能需要一个后端 API 来扫描文件系统
-				const response = await fetch('db.json');
-				if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-				const jsonData = await response.json();
-				
-				// 保持 db.json 中的原始顺序（已按 category-titles.json 排序）
-				// 只对分类下的图标进行排序
-				const sortedData: Record<string, any> = {};
-				Object.keys(jsonData).forEach(category => {
-					sortedData[category] = jsonData[category].sort((a, b) => {
-						return a.name.localeCompare(b.name, undefined, {
-							numeric: true,
-							caseFirst: 'upper'
-						});
-					});
-				});
-				
-				rawData.value = sortedData; // 使用排序后的数据
-				selectData.value = extractAndTransformData(sortedData);
-				
-				console.log('✅ 图标数据加载完成');
-			} catch (error) {
-				console.error('Error scanning icons:', error);
-			}
-		};
+async function loadIcons(): Promise<void> {
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const response = await fetch(new URL('db.json', document.baseURI).href, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    rawData.value = normaliseDb(await response.json());
+  } catch (error) {
+    console.error('读取图标目录失败:', error);
+    rawData.value = {};
+    loadError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    loading.value = false;
+  }
+}
 
-		/**
-		 * @Description 读取本地图片数据（保持向后兼容）
-		 */
-		const fetchData = async () => {
-			try {
-				const response = await fetch('db.json');
-				if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-				const jsonData = await response.json();
-				
-				// 保持 db.json 中的原始顺序（已按 category-titles.json 排序）
-				// 只对分类下的图标进行排序
-				const sortedData: Record<string, any> = {};
-				Object.keys(jsonData).forEach(category => {
-					sortedData[category] = jsonData[category].sort((a, b) => {
-						return a.name.localeCompare(b.name, undefined, {
-							numeric: true,
-							caseFirst: 'upper'
-						});
-					});
-				});
-				
-				rawData.value = sortedData; // 使用排序后的数据
-				selectData.value = extractAndTransformData(sortedData);
-			} catch (error) {
-				console.error('Error fetching JSON:', error);
-			}
-		};
-		
-		/**
-		 * @Description 提取并转换数据，给下拉框用的数据
-		 */
-		const extractAndTransformData = (data) => {
-			let extractedData: { label: string; value: string }[] = [];
-			
-			for (const key in data) {
-				if (data.hasOwnProperty(key)) {
-					extractedData.push({
-						label: categoryTitles.value[key] || key, // 直接使用 categoryTitles，避免递归调用
-						value: key
-					});
-				}
-			}
-			return extractedData;
-		}
-		
-		/**
-		 * @Description 文图标显示文字提示
-		 */
-		function getItemContent(item: { name: any; type: string; ext?: string; }) {
-			return `${item.name}${item.ext || (item.type === 'svg' ? '.svg' : '.png')}`;
-		}
-		
-		// 分类标题格式化方法
-		const formatCategoryTitle = (category) => {
-			return categoryTitles.value[category] || category;
-		};
-		
-		/**
-		 * @Description 复制图标链接
-		 */
-		async function copyIconUrl(url: string) {
-			let currenturl = window.location.href;
-			let iconurl = data.publicPath + "icon/" + url;
-			// let iconurlCdn = "https://cdn.jsdelivr.net/gh/gw124/IconsHub@main/dist/" + "icon/" + url; // CDN Url
-			let iconurlCdn = "https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/" + "icon/" + url; // CDN Url
-			// let iconurlCdn = "https://cdn.gw124.top/https://raw.githubusercontent.com/gw124/IconsHub/refs/heads/Web/icon/" + url; // 套 CF
-				
-				// 备用 CDN Url
-			// fastly.jsdelivr.net
-			// gcore.jsdelivr.net
-			// testingcf.jsdelivr.net
-			
-			// 自建 CF 加速转发
-			// https://cdn.gw124.top/https://raw.githubusercontent.com/gw124/IconsHub/refs/heads/Web/icon/ + url
-			// https://cdn.gw124.top/https://raw.githubusercontent.com/gw124/IconsHub/refs/heads/Web/icon/CMS/Halo_E.png
-			let fullurl = currenturl.substr(0, currenturl.length - 2) + iconurl; // 本地 Url
-			
-			console.log('图片文件全称(url): ', url);
-			console.log('当前环境路径(本地) currenturl: ', currenturl);
-			console.log('图片文件路径(iconurl): ', iconurl);
-			console.log('CDN 拼接后的路径(iconurlCdn): ', iconurlCdn);
-			console.log('当前环境拼接后的路径(fullurl): ', fullurl);
-			await toClipboard(cdnValue.value ? iconurlCdn : fullurl);
-			ElMessage({
-				message: "图标链接复制成功",
-				type: "success",
-			});
-		}
-		
-		/**
-		 * @Description 打开相关链接
-		 */
-		function openUrl(url: string | URL | undefined) {
-			window.open(url, "_blank");
-		}
-		
-		onMounted(async () => {
-			// 加载配置
-			console.log('🔄 开始加载配置...');
-			try {
-				appConfig.value = await loadConfig();
-				console.log('✅ 配置加载完成:', appConfig.value);
-				console.log('📋 当前标题:', appConfig.value.site.title);
-			} catch (error) {
-				console.error('❌ 配置加载失败:', error);
-			}
-			
-			// 先加载分类标题，再加载数据
-			await fetchCategoryTitles();
-			await fetchData();
-		});
-		
-		return {
-			data,
-			selectData,
-			cdnValue,
-			appConfig,
-			copyrightYear,
-			totalCategories,
-			totalIcons,
-			currentIcons,
-			currentCategories,
-			pluralize,
-			getItemContent,
-			formatCategoryTitle,
-			copyIconUrl,
-			openUrl
-		}
-	}
-})
+const categories = computed(() => Object.keys(rawData.value));
+const totalCategories = computed(() => categories.value.length);
+const totalIcons = computed(() => categories.value.reduce((sum, category) => sum + rawData.value[category].length, 0));
+const normalisedSearch = computed(() => search.value.trim().toLowerCase());
+const isFiltering = computed(() => Boolean(normalisedSearch.value || selectedCategory.value));
+
+const filtered = computed<IconMap>(() => {
+  const term = normalisedSearch.value;
+  const selected = selectedCategory.value;
+  if (!term && !selected) return rawData.value;
+  const result: IconMap = {};
+  for (const category of categories.value) {
+    if (selected && category !== selected) continue;
+    const items = rawData.value[category];
+    const matched = term ? items.filter((item) => displayIconName(item).toLowerCase().includes(term)) : items;
+    if (matched.length) result[category] = matched;
+  }
+  return result;
+});
+const displayedCategories = computed(() => Object.keys(filtered.value));
+const currentIcons = computed(() => displayedCategories.value.reduce((sum, category) => sum + filtered.value[category].length, 0));
+
+const hasSecondLine = computed(() => config.footerLinks.length > 0 || config.admin.visible);
+const showLogin = computed(() => config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
+const showAdminTools = computed(() => config.admin.visible && config.admin.oauthReady && adminLoggedIn.value);
+
+function formatCategoryTitle(category: string): string {
+  return config.categoryTitles[category] || category;
+}
+
+function cardKey(category: string, item: IconItem): string {
+  return `${category}/${iconFileName(item)}`;
+}
+
+function markImageFailed(key: string): void {
+  failedKeys.add(key);
+}
+
+function clearFilters(): void {
+  search.value = '';
+  selectedCategory.value = '';
+}
+
+function setMode(next: CopyMode): void {
+  if (!isCopyMode(next) || mode.value === next) return;
+  mode.value = next;
+  copiedKey.value = '';
+  writeStoredCopyMode(next);
+}
+
+function showToast(message: string, type: 'success' | 'error' = 'success'): void {
+  if (toastTimer) clearTimeout(toastTimer);
+  toast.message = message;
+  toast.type = type;
+  toast.visible = true;
+  toastTimer = setTimeout(() => { toast.visible = false; }, type === 'error' ? 2800 : 1800);
+}
+
+async function copyIcon(category: string, item: IconItem): Promise<void> {
+  const urls = buildIconUrls(category, item, config.cdn.baseUrl);
+  const key = cardKey(category, item);
+  try {
+    await copyText(pickIconUrl(mode.value, urls));
+    copiedKey.value = key;
+    if (copiedTimer) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => { if (copiedKey.value === key) copiedKey.value = ''; }, 1600);
+    showToast(`已复制${modeName.value}链接 · ${displayIconName(item)}`);
+  } catch (error) {
+    console.warn('复制图标链接失败:', error);
+    showToast('复制失败，请检查浏览器的剪贴板权限后重试', 'error');
+  }
+}
+
+function scrollToTop(): void {
+  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+}
+
+function onScroll(): void {
+  showBacktop.value = window.scrollY > 480;
+}
+
+/* ------------------------------ 页脚 Login / Settings / Exit（与 Gallery 相同的本地登录态约定） ------------------------------ */
+function hasStoredAdminAuth(): boolean {
+  try {
+    const raw = window.localStorage.getItem(ADMIN_AUTH_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    return Boolean(saved && typeof saved.accessToken === 'string' && saved.accessToken && saved.user && typeof saved.user.login === 'string' && saved.user.login);
+  } catch {
+    return false;
+  }
+}
+
+function syncAdminAuth(): void {
+  adminLoggedIn.value = hasStoredAdminAuth();
+}
+
+function onStorage(event: StorageEvent): void {
+  if (event.key === null || event.key === ADMIN_AUTH_KEY) syncAdminAuth();
+}
+
+function exitAdmin(): void {
+  if (!window.confirm('确定退出管理员登录吗？')) return;
+  try {
+    window.localStorage.removeItem(ADMIN_AUTH_KEY);
+    window.sessionStorage.removeItem(ADMIN_OAUTH_STATE_KEY);
+  } catch {
+    /* 存储不可用时仅更新当前界面 */
+  }
+  syncAdminAuth();
+  showToast('已退出管理员登录');
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('storage', onStorage);
+  onScroll();
+  syncAdminAuth();
+  void loadIcons();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('storage', onStorage);
+  if (copiedTimer) clearTimeout(copiedTimer);
+  if (toastTimer) clearTimeout(toastTimer);
+});
 </script>
 
-<style lang="scss">
-/* 颜色变量 */
-$primary-color: #6366f1;
-$secondary-color: #4f46e5;
-$primary-1-color: #0d0f8c;
-$secondary-2-color: #1d169c;
-$bg-color: #f8fafc;
-$text-dark: #1e293b;
-$text-light: #64748b;
-$white: #fff;
-$bg: #F7F9FD;
-$bg1: #000000;
-$--g0: #1c2226;
-$--g1: #4f5d69;
-$--g4: #bcc9d2;
-$--g5: #e0e6eb;
-$--g6: #ecf0f4;
-$--g7: #f8fafd;
-// 暗黑
-$dark-bg: #1a1a1a;
-$dark-bg-2: #f0f0f0;
-$dark-txt: #d4d4d8;
-$dark-txt-2: #333;
-
-* {
-	box-sizing: border-box;
-	margin: 0;
-	padding: 0;
-	font-family: 'Inter', system-ui, sans-serif;
-}
-
-html, body {
-	overflow-x: hidden; // 禁止横向滚动
-	max-width: 100vw;
-	min-height: 100vh;
-	//background: $dark-bg;
-}
-
-.icon-wrapper {
-	
-	display: flex;
-	flex-direction: column;
-	min-height: 100%;
-	//height: 100%;
-	overflow: auto; // 防止内容溢出
-	position: relative;
-	
-	// 头部
-	.icon-head {
-		position: relative;
-		padding: 3rem 2rem 2.5rem;
-		background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-		color: #1e293b;
-		border-radius: 0 0 24px 24px;
-		box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-		margin-bottom: 2rem;
-		border: 1px solid #e2e8f0;
-		position: relative;
-		overflow: hidden;
-		
-		&::before {
-			content: '';
-			position: absolute;
-			top: 0;
-			left: 0;
-			right: 0;
-			height: 1px;
-			background: linear-gradient(90deg, transparent 0%, #e2e8f0 50%, transparent 100%);
-		}
-		
-		&::after {
-			content: '';
-			position: absolute;
-			bottom: 0;
-			left: 50%;
-			transform: translateX(-50%);
-			width: 60px;
-			height: 4px;
-			background: linear-gradient(90deg, #6366f1, #8b5cf6);
-			border-radius: 2px;
-		}
-		
-		&_title {
-			font-size: 64px;
-			font-weight: 700;
-			margin-bottom: 0.8rem;
-			text-align: center;
-			color: #1e293b;
-			letter-spacing: -0.02em;
-		}
-		
-		&_txt {
-			font-size: 1.1rem;
-			opacity: 0.8;
-			max-width: 600px;
-			margin: 0 auto;
-			text-align: center;
-			line-height: 1.6;
-			font-weight: 400;
-			color: #64748b;
-		}
-		
-		&_switch {
-			flex-shrink: 0;
-			width: auto;
-			position: absolute;
-			top: 2.8rem;
-			right: 1rem;
-			
-			.el-switch {
-				--el-switch-button-size: 20px;
-				--el-switch-height: 26px;
-			}
-		}
-		
-		
-		&_stats {
-			text-align: center;
-			font-size: 1rem;
-			color: #64748b;
-			margin-bottom: 1rem;
-			font-weight: 500;
-			
-			span {
-				display: inline-block;
-				margin-left: 0.5rem;
-				padding-left: 0.5rem;
-				border-left: 1px solid #cbd5e1;
-			}
-			
-			@media (max-width: 768px) {
-				font-size: 0.8rem;
-				span {
-					display: block;
-					border-left: none;
-					margin-left: 0;
-					padding-left: 0;
-					margin-top: 0.3rem;
-				}
-			}
-		}
-	}
-	
-	// 搜索区域
-	.icon-search-wrapper {
-		padding: 1.5rem 1.5rem 0;
-		display: flex;
-		gap: 1rem;
-		align-items: center;
-		max-width: 1200px;
-		margin: 0 auto;
-		width: 100%;
-		
-		//.icon-head_switch {
-		//	flex-shrink: 0;
-		//	width: auto;
-		//
-		//	.el-switch {
-		//		--el-switch-button-size: 20px;
-		//		--el-switch-height: 26px;
-		//	}
-		//}
-		
-		.icon-search-content {
-			flex: 1;
-			min-width: 0;
-			
-			.el-input {
-				//display: flex;
-				
-				.el-input__inner {
-					//background: $dark-bg;
-					//color: $dark-txt;
-				}
-				
-				.el-input__wrapper {
-					//background-color: $dark-bg;
-				}
-				
-				.el-input-group__prepend {
-					//padding: 0;
-					//border: none;
-					background: transparent;
-				}
-				
-				.el-select {
-					//width: auto;
-					//min-width: 100px;
-					
-					.el-input__wrapper {
-						//padding: 0 15px;
-					}
-				}
-				
-				.el-input__wrapper {
-					//border-radius: 8px !important;
-				}
-			}
-		}
-		
-		@media (max-width: 768px) {
-			flex-direction: column;
-			padding: 1rem;
-			
-			.icon-search-wrapper {
-				flex-direction: column-reverse;
-			}
-			
-			.icon-search-content {
-				width: 100%;
-			}
-			
-			.el-select {
-				width: 100% !important;
-			}
-			
-			.el-input {
-				.el-input-group__prepend {
-					padding: 0;
-				}
-			}
-		}
-	}
-	
-	// 图片展示区域
-	.icon-show-wrapper {
-		padding: 2rem 1.5rem;
-		flex: 1;
-		width: 100%;
-		overflow: hidden;
-		min-height: 100%;
-		
-		.icon-show-block {
-			margin-bottom: 2rem;
-			width: 100%;
-			background: $bg;
-			//border-radius: .75rem;
-			padding: 0.5rem 0.5rem 1rem;
-			//border: 1px solid #ccc;
-			border-radius: 20px;
-			
-			.icon-show-header {
-				margin-bottom: 10px;
-				display: flex;
-				align-items: center;
-				width: 100%;
-				flex-wrap: wrap;
-				
-				> :not(:last-child) {
-					margin-right: 10px;
-				}
-				
-				&_title {
-					font-weight: 700;
-					color: $--g0;
-					background-color: $--g6;
-					border-radius: 8px;
-					padding: 6px 10px;
-					margin-bottom: 5px;
-				}
-				
-				&_num {
-					font-size: 15px;
-					color: $--g1;
-					//color: $dark-txt;
-					margin-bottom: 5px;
-				}
-				
-				&_line {
-					height: 1px;
-					flex: 1;
-					min-width: 30%;
-					background: $--g6;
-					margin-bottom: 5px;
-				}
-			}
-			
-			.card {
-				display: flex;
-				flex-wrap: wrap;
-				justify-content: flex-start;
-				gap: 10px;
-				width: 100%;
-				
-				&_content {
-					width: 160px;
-					//height: 100px;
-					border-radius: 1.5rem;
-					// todo
-					//background-color: rgba(30, 128, 255, 0.1);
-					background-color: #f8f9fa;
-					box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-					transition: all 0.3s ease;
-					padding: 1rem;
-					display: flex;
-					flex-direction: column;
-					align-items: center;
-					justify-content: center;
-					cursor: pointer;
-					
-					&:hover {
-						//transform: translateY(-4px);
-						//box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-					}
-					
-					&_txt {
-						text-align: center;
-						font-size: 0.7rem;
-						color: #333;
-						font-weight: bold;
-					}
-				}
-				
-				.card_content_course {
-					color: #79C576;
-				}
-				
-				&_img {
-					width: 64px;
-					height: 64px;
-					margin-bottom: 1rem;
-					object-fit: contain;
-					border-radius: 13px;
-					transition: all 0.3s ease;
-					
-					&:hover {
-						transform: translateY(-4px);
-						box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-					}
-				}
-				
-				&_txt {
-					font-size: 0.9rem;
-					color: $text-light;
-					font-weight: 500;
-					width: 100%;
-					text-align: center;
-					white-space: nowrap;
-					overflow: hidden;
-					text-overflow: ellipsis;
-				}
-			}
-		}
-		
-		.no-result {
-			text-align: center;
-			//color: $--g1;
-			color: $dark-txt;
-			padding: 2rem;
-		}
-		
-		// 移动端适配 图片卡片部分
-		@media (max-width: 768px) {
-			padding: 0 1rem;
-			
-			.card {
-				justify-content: center;
-				gap: 0;
-				
-				&_content {
-					width: calc(21% - 20px);
-					height: auto;
-					aspect-ratio: 1;
-					padding: 0.5rem !important;
-					margin: 5px;
-				}
-				
-				&_img {
-					width: 56px;
-					height: 56px;
-				}
-			}
-			
-			.icon-show-header {
-				&_title {
-					font-size: 0.9rem;
-				}
-				
-				&_num {
-					font-size: 0.8rem;
-				}
-			}
-		}
-		
-		@media (max-width: 480px) {
-			.card {
-				
-				&_content {
-					width: calc(33% - 10px);
-				}
-				
-			&_txt {
-				font-size: 0.9rem;
-				line-height: 1.4;
-			}
-			}
-		}
-	}
-}
-
-// Element Plus 组件样式覆盖
-.el-select-dropdown {
-	.el-select-dropdown__item {
-		//white-space: nowrap;
-		//overflow: hidden;
-		//text-overflow: ellipsis;
-		//padding: 0 20px;
-	}
-}
-
-/* 页脚样式 */
-.footer {
-  text-align: center;
-  padding: 24px 24px 20px 24px;
-  margin-top: 32px;
-  color: #000000;
-  font-size: 0.85rem;
-}
-
-/* 页脚分割线 - 两端渐变样式 */
-.footer-divider {
+<style scoped>
+.page {
   position: relative;
-  padding: 20px 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background:
+    radial-gradient(760px 420px at 50% -180px, rgba(99, 102, 241, 0.07), transparent 70%),
+    var(--bg);
 }
 
-.footer-divider::before {
-  content: '';
+.shell {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.sr-only {
   position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 85%;
+  width: 1px;
   height: 1px;
-  background: linear-gradient(to right, transparent 0%, #e5e5e5 20%, #e5e5e5 80%, transparent 100%);
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* 页脚链接基础样式 */
-.footer a {
-  color: inherit;
-  text-decoration: none;
-  position: relative;
-  transition: color 0.2s ease;
+/* ------------------------------ Hero ------------------------------ */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 76px 24px 36px;
+  text-align: center;
+}
+
+.hero-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(145deg, #2e2e33 0%, #09090b 100%);
+  box-shadow: 0 8px 20px -6px rgba(24, 24, 27, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.hero-mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.hero-title {
+  font-family: var(--font-header);
+  font-size: clamp(32px, 4.6vw, 46px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.hero-desc {
+  max-width: 620px;
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.hero-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-meta strong {
+  color: var(--ink);
   font-weight: 600;
 }
 
-/* 下划线动画效果 */
-.footer a::after {
-  content: '';
+.meta-dot {
+  color: #d4d4d8;
+}
+
+.meta-filtered {
+  color: var(--ink-2);
+}
+
+.hero-hint {
+  margin-top: 10px;
+  color: var(--ink-4);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------ 工具栏（吸顶） ------------------------------ */
+.controls {
+  position: sticky;
+  top: 14px;
+  z-index: 30;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid rgba(228, 228, 231, 0.92);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 32px -16px rgba(24, 24, 27, 0.18);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.toolbar:focus-within {
+  border-color: #d4d4d8;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.07), 0 12px 32px -16px rgba(24, 24, 27, 0.18);
+}
+
+.search-field {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 8px 4px 8px;
+  cursor: text;
+}
+
+.search-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-4);
+  transition: color 0.2s ease;
+}
+
+.search-field:focus-within .search-icon {
+  color: var(--ink);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-global);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.search-input::placeholder {
+  color: var(--ink-4);
+}
+
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.search-input:disabled {
+  cursor: not-allowed;
+}
+
+.search-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #f4f4f5;
+  color: var(--ink-3);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.search-clear:hover {
+  background: #e4e4e7;
+  color: var(--ink);
+}
+
+.search-clear svg {
+  width: 11px;
+  height: 11px;
+}
+
+.select-field {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.category-select {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 228px;
+  padding: 8px 28px 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  outline: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-global);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.category-select:hover:not(:disabled) {
+  background: #f4f4f5;
+  color: var(--ink);
+}
+
+.category-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.category-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.select-chevron {
   position: absolute;
-  bottom: -2px;
-  left: 50%;
-  width: 0;
+  right: 8px;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.mode-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.mode-label {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: #f4f4f5;
+}
+
+.segment {
+  min-width: 54px;
+  padding: 6px 13px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--font-global);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.segment:hover {
+  color: var(--ink);
+}
+
+.segment.is-active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.segment:focus-visible,
+.search-clear:focus-visible,
+.state-action:focus-visible,
+.backtop:focus-visible,
+.icon-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------ 图标列表 ------------------------------ */
+.library {
+  flex: 1;
+  padding-top: 36px;
+  padding-bottom: 52px;
+}
+
+.category + .category {
+  margin-top: 36px;
+}
+
+.category-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+.category-title {
+  font-family: var(--font-cards);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.category-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f1f1f3;
+  color: var(--ink-3);
+  font-family: var(--font-global);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-line {
+  flex: 1;
   height: 1px;
-  background-color: currentColor;
-  transition: all 0.3s ease;
+  margin-left: 4px;
+  background: linear-gradient(to right, var(--line), transparent);
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px 4px;
+}
+
+.icon-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 16px 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.icon-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 10px;
+}
+
+.icon-visual img {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: contain;
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.icon-fallback {
+  width: 28px;
+  height: 28px;
+  color: var(--ink-4);
+}
+
+.icon-name {
+  max-width: 100%;
+  padding: 0 2px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-family: var(--font-cards);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.copied-badge {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.24);
+  animation: pop 0.22s ease;
+}
+
+.copied-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.icon-card.is-copied {
+  border-color: var(--line-soft);
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .icon-card:hover {
+    border-color: var(--line-soft);
+    background: var(--surface);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 26px -16px rgba(24, 24, 27, 0.22);
+    transform: translateY(-2px);
+  }
+
+  .icon-card:hover .icon-visual img,
+  .icon-card.is-copied .icon-visual img {
+    transform: scale(1.06);
+  }
+
+  .icon-card:hover .icon-name {
+    color: var(--ink);
+  }
+}
+
+.icon-card:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* ------------------------------ 加载骨架 / 状态 ------------------------------ */
+.skeleton-head {
+  width: 150px;
+  height: 14px;
+  margin: 4px 4px 22px;
+  border-radius: 999px;
+  background: #ececef;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px 4px;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 6px 12px;
+}
+
+.skeleton-icon,
+.skeleton-name {
+  display: block;
+  background: linear-gradient(100deg, #ececef 20%, #f6f6f7 42%, #ececef 64%);
+  background-size: 300% 100%;
+  animation: shimmer 1.5s ease infinite;
+}
+
+.skeleton-icon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+}
+
+.skeleton-name {
+  width: 54px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 68px 16px 56px;
+  text-align: center;
+}
+
+.state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink-4);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
+}
+
+.state-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.state-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.state-desc {
+  max-width: 360px;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.state-action {
+  margin-top: 18px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.state-action:hover {
+  border-color: #d4d4d8;
+  background: #f4f4f5;
+}
+
+/* ------------------------------ 返回顶部 / Toast ------------------------------ */
+.backtop {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink-2);
+  box-shadow: 0 6px 18px -6px rgba(24, 24, 27, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.backtop:hover {
+  border-color: #d4d4d8;
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+.backtop svg {
+  width: 17px;
+  height: 17px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 14px 34px -10px rgba(24, 24, 27, 0.45);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  pointer-events: none;
   transform: translateX(-50%);
 }
 
-/* 悬停时下划线扩张 */
-.footer a:hover::after {
-  width: 100%;
+.toast.is-error {
+  background: #b91c1c;
 }
 
-/* 深色模式下的页脚 */
-.dark-mode .footer {
-  color: #ffffff;
+.toast svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: #4ade80;
 }
 
-/* 深色模式下的分割线 */
-.dark-mode .footer-divider::before {
-  background: linear-gradient(to right, transparent 0%, #404040 20%, #404040 80%, transparent 100%);
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
-/* 响应式分割线 */
-@media (max-width: 768px) {
-  .footer-divider::before {
-    width: 90%;
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.5); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+/* ------------------------------ 响应式 ------------------------------ */
+@media (max-width: 820px) {
+  .shell {
+    padding: 0 16px;
+  }
+
+  .hero {
+    padding: 54px 16px 28px;
+  }
+
+  .hero-mark {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 18px;
+    border-radius: 13px;
+  }
+
+  .hero-desc {
+    font-size: 14px;
+  }
+
+  .controls {
+    top: 8px;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 8px;
+    border-radius: 16px;
+  }
+
+  .search-field {
+    flex: 1 1 100%;
+    padding: 2px 6px 8px;
+    border-bottom: 1px solid var(--line-soft);
+    margin-bottom: 4px;
+  }
+
+  .select-field {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .category-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .select-chevron {
+    right: 8px;
+  }
+
+  .mode-field {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .library {
+    padding-top: 28px;
+    padding-bottom: 40px;
+  }
+
+  .category + .category {
+    margin-top: 30px;
+  }
+
+  .icon-grid,
+  .skeleton-grid {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 4px 2px;
+  }
+
+  .icon-card {
+    padding: 14px 4px 10px;
+  }
+
+  .icon-visual {
+    width: 58px;
+    height: 58px;
+  }
+
+  .icon-visual img {
+    width: 54px;
+    height: 54px;
+  }
+
+  .copied-badge {
+    top: 7px;
+    right: 7px;
+  }
+
+  .backtop {
+    right: 16px;
+    bottom: 20px;
+  }
+
+  .toast {
+    bottom: 24px;
   }
 }
 
 @media (max-width: 480px) {
-  .footer-divider::before {
-    width: 95%;
+  .mode-label {
+    display: none;
+  }
+
+  .segment {
+    min-width: 50px;
+    padding: 6px 11px;
+  }
+
+  .hero-hint {
+    font-size: 12px;
+  }
+
+  .category-head {
+    gap: 8px;
+  }
+
+  .category-title {
+    font-size: 14.5px;
   }
 }
 
-// 响应式断点处理
-@media (max-width: 1200px) {
-	.icon-wrapper {
-		.icon-head {
-			&_title {
-				font-size: 48px;
-			}
-			
-			//&_txt {
-			//	font-size: 0.8rem;
-			//}
-			
-			&_switch {
-				top: 2.5rem !important;
-				right: 1rem;
-			}
-		}
-	}
-}
+@media (max-width: 360px) {
+  .select-field {
+    flex-basis: 120px;
+  }
 
-@media (max-width: 768px) {
-	.card {
-		gap: 0 !important;
-	}
-	
-	.icon-wrapper {
-		.icon-head {
-			&_switch {
-				top: 2.4rem !important;
-				right: 1rem;
-			}
-		}
-	}
+  .segment {
+    min-width: 46px;
+    padding: 6px 9px;
+  }
 }
-
-@media (max-width: 480px) {
-	.card {
-		gap: 0 !important;
-	}
-	
-	.icon-wrapper {
-		.icon-head {
-			padding: 1.5rem 1rem;
-			
-			&_title {
-				font-size: 36px;
-			}
-			
-			&_txt {
-				font-size: 1rem;
-				margin: 0 auto;
-				line-height: 1.5;
-			}
-			
-			&_switch {
-				top: 1.5rem !important;
-				right: 1rem;
-			}
-		}
-	}
-}
-
-/* 图片加载占位符和错误样式 */
-.image-placeholder,
-.image-error {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 64px;
-	height: 64px;
-	background: #f5f5f5;
-	border-radius: 13px;
-}
-
-.loading-spinner {
-	width: 24px;
-	height: 24px;
-	border: 3px solid #e0e0e0;
-	border-top-color: #6366f1;
-	border-radius: 50%;
-	animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-	to { transform: rotate(360deg); }
-}
-
-.image-error {
-	font-size: 0.7rem;
-	color: #999;
-}
-
-/* 图片加载优化 */
-.el-image {
-	img {
-		image-rendering: -webkit-optimize-contrast;
-		image-rendering: crisp-edges;
-	}
-}
-
 </style>

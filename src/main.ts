@@ -1,40 +1,29 @@
-import { createApp } from 'vue'
-import App from './App.vue'
-import router from './router'
-import store from './store'
+import { createApp } from 'vue';
+import App from './App.vue';
+import { siteConfig } from './siteConfig';
+import { applyRuntimeFonts } from './utils/fonts';
+import './styles/base.css';
+import './styles/footer.css';
 
-//引入ElementPlus
-import ElementPlus from "element-plus";
-import "element-plus/dist/index.css";
-//控制console.log输出
-// const isDev = process.env.NODE_ENV !== 'production';
-// window.console.log = isDev ? console.log.bind(console) : () => {};
+// 站点标题 / 描述 / 字体全部来自构建期配置（config.yml → src/generated/site-config.json）
+document.title = siteConfig.site.title;
+let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+if (!meta) {
+  meta = document.createElement('meta');
+  meta.name = 'description';
+  document.head.appendChild(meta);
+}
+meta.content = siteConfig.site.description;
+applyRuntimeFonts(siteConfig.fonts);
 
-createApp(App).use(store).use(router).use(ElementPlus).mount('#app')
+createApp(App).mount('#app');
 
-// 注册 Service Worker
+// Service Worker：仅生产环境注册，路径基于当前站点目录（兼容 user.github.io/IconsHub/ 子路径部署）
 if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/service-worker.js')
-      .then((registration) => {
-        console.log('✅ Service Worker 注册成功:', registration.scope);
-        
-        // 检测更新
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration.installing;
-          if (newWorker) {
-            newWorker.addEventListener('statechange', () => {
-              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                console.log('🔄 发现新版本，准备更新...');
-                // 可以在这里提示用户刷新页面
-              }
-            });
-          }
-        });
-      })
-      .catch((error) => {
-        console.error('❌ Service Worker 注册失败:', error);
-      });
+    const swUrl = new URL('service-worker.js', document.baseURI).href;
+    navigator.serviceWorker.register(swUrl).catch((error) => {
+      console.warn('Service Worker 注册失败:', error);
+    });
   });
 }

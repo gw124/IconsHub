@@ -4,103 +4,131 @@ on:
   workflow_dispatch:
     inputs:
       custom_domain:
-        description: '自定义域名 (可选，留空使用配置文件中的域名)'
+        description: '自定义域名（可选，留空使用 config.yml 的 deployment.domain）'
         required: false
         type: string
       custom_branch:
-        description: '部署分支 (可选，留空使用配置文件中的分支)'
+        description: '部署分支（可选，留空使用 config.yml 的 deployment.branch）'
         required: false
         type: string
-        default: 'Web'
+        default: ''
       custom_commit_message:
-        description: '提交信息 (可选，留空使用配置文件中的信息)'
+        description: '提交信息（可选，留空使用默认信息）'
         required: false
         type: string
   push:
     branches:
       - main
+
+# 自动提交 db.json 与 peaceiris 推送到 Web 分支都需要写权限
+permissions:
+  contents: write
+
+concurrency:
+  group: iconshub-pages
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
 
+    env:
+      # 后台公开配置（GitHub Actions Variables，不是 Secrets）；未配置时后台显示配置提示，前台仍正常
+      ICONSHUB_ADMIN_CLIENT_ID: ${{ vars.ICONSHUB_ADMIN_CLIENT_ID }}
+      ICONSHUB_ADMIN_WORKER_URL: ${{ vars.ICONSHUB_ADMIN_WORKER_URL }}
+      ICONSHUB_ADMIN_REDIRECT_URI: ${{ vars.ICONSHUB_ADMIN_REDIRECT_URI }}
+      ICONSHUB_ADMIN_USERS: ${{ vars.ICONSHUB_ADMIN_USERS }}
+      ICONSHUB_CONTENT_BRANCH: ${{ vars.ICONSHUB_CONTENT_BRANCH }}
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate configuration
+        run: npm run config:validate
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Load configuration
         id: config
         run: |
           echo "Loading configuration from config.yml..."
-          if [ -f config.yml ]; then
-            echo "Configuration file found"
-            # 使用 Node.js 读取配置
-            node -e "
-              const fs = require('fs');
-              const yaml = require('js-yaml');
-              const config = yaml.load(fs.readFileSync('config.yml', 'utf8'));
-              const domain = config.deployment.domain;
-              const branch = config.deployment.branch;
-              console.log('domain=' + domain);
-              console.log('cname=' + domain);
-              console.log('branch=' + branch);
-              console.log('commit_message=🚀 Auto deploy: Update icons and rebuild');
-            " >> $GITHUB_OUTPUT
-          else
+          if [ ! -f config.yml ]; then
             echo "❌ config.yml not found! Please create the configuration file."
             exit 1
           fi
+          node - <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('fs');
+          const yaml = require('js-yaml');
+          const config = yaml.load(fs.readFileSync('config.yml', 'utf8'), { schema: yaml.CORE_SCHEMA });
+          const domain = String(config?.deployment?.domain || '').trim();
+          const branch = String(config?.deployment?.branch || '').trim();
+          if (!domain || !branch) { console.error('config.yml 缺少 deployment.domain 或 deployment.branch'); process.exit(1); }
+          console.log('domain=' + domain);
+          console.log('cname=' + domain);
+          console.log('branch=' + branch);
+          console.log('commit_message=🚀 Auto deploy: Update icons and rebuild');
+          NODE
 
       - name: Set deployment parameters
         id: deploy_params
+        env:
+          INPUT_DOMAIN: ${{ github.event.inputs.custom_domain }}
+          INPUT_BRANCH: ${{ github.event.inputs.custom_branch }}
+          INPUT_COMMIT_MESSAGE: ${{ github.event.inputs.custom_commit_message }}
+          CONFIG_DOMAIN: ${{ steps.config.outputs.domain }}
+          CONFIG_BRANCH: ${{ steps.config.outputs.branch }}
+          CONFIG_COMMIT_MESSAGE: ${{ steps.config.outputs.commit_message }}
         run: |
-          # 使用手动输入或配置文件的值
-          DOMAIN="${{ github.event.inputs.custom_domain || steps.config.outputs.domain }}"
-          CNAME="${{ github.event.inputs.custom_domain || steps.config.outputs.cname }}"
-          BRANCH="${{ github.event.inputs.custom_branch || steps.config.outputs.branch }}"
-          COMMIT_MSG="${{ github.event.inputs.custom_commit_message || steps.config.outputs.commit_message }}"
-          
+          # 手动输入优先，否则使用 config.yml；所有输入经由环境变量传入，避免直接拼进 shell
+          DOMAIN="${INPUT_DOMAIN:-$CONFIG_DOMAIN}"
+          BRANCH="${INPUT_BRANCH:-$CONFIG_BRANCH}"
+          COMMIT_MSG="${INPUT_COMMIT_MESSAGE:-$CONFIG_COMMIT_MESSAGE}"
+          COMMIT_MSG="${COMMIT_MSG//$'\n'/ }"
+
           echo "Final deployment parameters:"
           echo "Domain: $DOMAIN"
-          echo "CNAME: $CNAME"
           echo "Branch: $BRANCH"
           echo "Commit Message: $COMMIT_MSG"
-          
-          echo "deploy_domain=$DOMAIN" >> $GITHUB_OUTPUT
-          echo "deploy_cname=$CNAME" >> $GITHUB_OUTPUT
-          echo "deploy_branch=$BRANCH" >> $GITHUB_OUTPUT
-          echo "deploy_commit_message=$COMMIT_MSG" >> $GITHUB_OUTPUT
+
+          echo "deploy_domain=$DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "deploy_cname=$DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "deploy_branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "deploy_commit_message=$COMMIT_MSG" >> "$GITHUB_OUTPUT"
 
       - name: Scan icons and auto-update db.json
         run: |
           echo "🔍 扫描图标并更新 db.json..."
           npm run scan-icons
-          
-          # 检查是否有改动
-          if ! git diff --quiet public/db.json public/category-titles.json public/config.yml; then
-            echo "📝 检测到配置文件变化，自动提交更新"
+
+          # 只提交由图标目录推导出的 public/db.json（config.yml / category-titles.json 的构建副本已不再放进 public/）
+          if ! git diff --quiet -- public/db.json; then
+            echo "📝 检测到图标目录变化，自动提交更新后的 db.json"
             git config --local user.email "github-actions[bot]@users.noreply.github.com"
             git config --local user.name "github-actions[bot]"
-            git add public/db.json public/category-titles.json public/config.yml
-            git commit -m "chore: 自动更新 db.json 和配置文件 [skip ci]"
+            git add public/db.json
+            git commit -m "chore: 自动更新 db.json [skip ci]"
             git push
             echo "✅ db.json 已自动更新并提交"
           else
-            echo "✅ 配置文件无变化，跳过提交"
+            echo "✅ db.json 无变化，跳过提交"
           fi
 
       - name: Build project
         run: npm run build
 
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist

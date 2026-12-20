@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  buildSiteRuntimeConfig,
+  buildFontAssets,
+  getAdminRuntimeConfig,
+  resolveRepository,
+  resolveCdnBaseUrl,
+  normaliseCopyright,
+  renderFooterIcon,
+  normaliseCategoryTitles,
+} from '../scripts/lib/runtime-config.mjs';
+import { parseSiteConfig } from '../admin/lib/settings.mjs';
+
+const repoConfig = parseSiteConfig(fs.readFileSync(new URL('../config.yml', import.meta.url), 'utf8'));
+const iconData = JSON.parse(fs.readFileSync(new URL('../assets/icons/footer-icons.json', import.meta.url), 'utf8'));
+const categoryTitles = JSON.parse(fs.readFileSync(new URL('../category-titles.json', import.meta.url), 'utf8'));
+
+test('真实 config.yml 生成的默认运行配置：站点信息、版权、页脚链接与图标内联', () => {
+  const runtime = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles });
+  assert.deepEqual(runtime.site, { title: 'Icons Hub', description: repoConfig.site.description });
+  assert.deepEqual(runtime.copyright, { startYear: 2025, autoRange: true });
+  assert.deepEqual(runtime.footer, { websiteText: 'ICONS.GW124.COM', websiteUrl: 'https://github.com/GWen124/IconsHub' });
+  assert.deepEqual(runtime.footerLinks.map((x) => x.name), ['Github', 'Blog', 'Email']);
+  for (const link of runtime.footerLinks) {
+    assert.match(link.iconHtml, /^<svg class="footer-link-icon-svg" xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[^"]+" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="/);
+    assert.doesNotMatch(link.iconHtml, /<script|onerror=|onload=/i);
+  }
+  assert.equal(runtime.categoryTitles.Common, 'Common - 常用');
+  assert.equal(runtime.cdn.defaultMode, 'cdn');
+  assert.equal(runtime.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon');
+  assert.deepEqual(runtime.admin, { visible: false, oauthReady: false, loginHref: 'admin/', icons: runtime.admin.icons });
+  assert.match(runtime.admin.icons.login, /^<svg /);
+});
+
+test('后台公开配置读取 ICONSHUB_ADMIN_* 环境变量；前台只暴露布尔状态与登录入口', () => {
+  const env = {
+    ICONSHUB_ADMIN_CLIENT_ID: 'Ov23test',
+    ICONSHUB_ADMIN_WORKER_URL: 'https://iconshub-oauth.example.workers.dev///',
+    ICONSHUB_ADMIN_REDIRECT_URI: 'https://icons.example.com/admin/',
+    ICONSHUB_ADMIN_USERS: '@GWen124, friend ',
+    ICONSHUB_CONTENT_BRANCH: 'content',
+    GITHUB_REPOSITORY: 'someone/ForkedIcons',
+  };
+  const admin = getAdminRuntimeConfig(env);
+  assert.deepEqual(admin, {
+    clientId: 'Ov23test', workerUrl: 'https://iconshub-oauth.example.workers.dev', redirectUri: 'https://icons.example.com/admin/',
+    adminUsers: ['GWen124', 'friend'], repoOwner: 'someone', repoName: 'ForkedIcons', contentBranch: 'content',
+  });
+  const runtime = buildSiteRuntimeConfig(repoConfig, { env, iconData, categoryTitles });
+  assert.deepEqual(runtime.admin, { visible: true, oauthReady: true, loginHref: 'admin/?login=1', icons: runtime.admin.icons });
+  const serialised = JSON.stringify(runtime);
+  assert.equal(serialised.includes('Ov23test'), false, '前台运行配置不应包含 Client ID');
+  assert.equal(serialised.includes('workers.dev'), false, '前台运行配置不应包含 Worker 地址');
+
+  const onlyWorker = buildSiteRuntimeConfig(repoConfig, { env: { ICONSHUB_ADMIN_WORKER_URL: 'https://w.example' }, iconData });
+  assert.equal(onlyWorker.admin.visible, true);
+  assert.equal(onlyWorker.admin.oauthReady, false);
+  assert.equal(onlyWorker.admin.loginHref, 'admin/');
+  const onlyClient = buildSiteRuntimeConfig(repoConfig, { env: { ICONSHUB_ADMIN_CLIENT_ID: 'id' }, iconData });
+  assert.equal(onlyClient.admin.visible, true);
+  assert.equal(onlyClient.admin.oauthReady, false);
+  assert.deepEqual(getAdminRuntimeConfig({}).adminUsers, ['GWen124']);
+  assert.equal(getAdminRuntimeConfig({}).repoName, 'IconsHub');
+});
+
+test('版权年份：解析多种配置写法，只有布尔 false 才关闭范围显示', () => {
+  assert.deepEqual(normaliseCopyright({ startDate: '2025-01-01', autoRange: true }), { startYear: 2025, autoRange: true });
+  assert.deepEqual(normaliseCopyright({ startDate: ' 2024/07/01 ', autoRange: false }), { startYear: 2024, autoRange: false });
+  assert.deepEqual(normaliseCopyright({ startDate: '2023' }), { startYear: 2023, autoRange: true });
+  assert.deepEqual(normaliseCopyright({ startYear: 2022 }), { startYear: 2022, autoRange: true });
+  assert.deepEqual(normaliseCopyright({ startDate: 'garbage' }), { startYear: null, autoRange: true });
+  assert.deepEqual(normaliseCopyright({ startDate: '2025-01-01', autoRange: 'false' }), { startYear: 2025, autoRange: true });
+  assert.deepEqual(normaliseCopyright(null), { startYear: null, autoRange: true });
+});
+
+test('CDN 基地址：显式配置优先；空白或非法手工值回退为当前仓库 + 发布分支的 jsDelivr 地址', () => {
+  const config = { ...repoConfig, cdn: { ...repoConfig.cdn, baseUrl: ' https://cdn.example.com/icons/// ' } };
+  assert.equal(resolveCdnBaseUrl(config), 'https://cdn.example.com/icons');
+  assert.equal(resolveCdnBaseUrl(repoConfig, { GITHUB_REPOSITORY: 'alice/MyIcons' }), 'https://cdn.jsdelivr.net/gh/alice/MyIcons@Web/icon');
+  assert.equal(resolveCdnBaseUrl({ ...repoConfig, deployment: { ...repoConfig.deployment, branch: 'Pages' } }), 'https://cdn.jsdelivr.net/gh/gw124/IconsHub@Pages/icon');
+  assert.equal(resolveCdnBaseUrl({ ...repoConfig, cdn: { baseUrl: 'javascript:alert(1)' } }), 'https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon');
+  const customPkg = buildSiteRuntimeConfig(repoConfig, { packageRepository: 'https://github.com/bob/Icons.git', iconData });
+  assert.equal(customPkg.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/bob/Icons@Web/icon');
+  assert.deepEqual(resolveRepository({ GITHUB_REPOSITORY: 'not a repo' }, 'https://github.com/bob/Icons.git'), { owner: 'bob', repo: 'Icons' });
+});
+
+test('字体：默认 Inter + 系统中文；预设生成 Google Fonts 链接，自定义字体文件生成 @font-face 与稳定名称', () => {
+  const defaults = buildFontAssets(undefined);
+  assert.deepEqual(defaults.links, ['https://fonts.googleapis.com/css2?family=Inter:wght@300..800&display=swap']);
+  assert.equal(defaults.faceCss, '');
+  for (const region of ['header', 'cards', 'global', 'footer']) {
+    assert.ok(defaults.variables[region].startsWith('"Inter", "PingFang SC"'), region);
+    assert.ok(defaults.variables[region].endsWith('sans-serif'), region);
+  }
+  const custom = buildFontAssets({
+    header: { fontA: 'Noto Sans SC', fontB: 'Orbitron' },
+    cards: { fontA: 'LXGW WenKai TC', fontB: 'Roboto' },
+    global: { fontA: 'https://cdn.example.com/fonts/CN-Regular.woff2?v=2', fontB: 'https://cdn.example.com/fonts/Latin.woff2?v=2' },
+    footer: { fontA: '', fontB: 'JetBrains Mono' },
+  });
+  assert.equal(custom.links.length, 5, 'Noto Sans SC / Orbitron / LXGW WenKai TC / Roboto / JetBrains Mono');
+  assert.ok(custom.links.includes('https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap'));
+  assert.ok(custom.variables.header.startsWith('"Orbitron", "Noto Sans SC"'));
+  assert.match(custom.faceCss, /@font-face \{ font-family: "global-font-a-[0-9a-z]+"; src: url\("https:\/\/cdn\.example\.com\/fonts\/CN-Regular\.woff2\?v=2"\) format\("woff2"\); font-display: swap; \}/);
+  assert.match(custom.faceCss, /global-font-b-/);
+  // 非法手工字体值被忽略并回退默认，不会注入 CSS
+  const bad = buildFontAssets({ header: { fontA: 'Arial; } body { display:none', fontB: 'Inter' }, cards: {}, global: {}, footer: {} });
+  assert.equal(bad.faceCss, '');
+  assert.equal(bad.links.some((x) => x.includes('display:none')), false);
+});
+
+test('页脚：关闭第二行时不输出链接；未知图标回退 Link；分类标题只保留字符串', () => {
+  const disabled = { ...repoConfig, 'footer-social': { ...repoConfig['footer-social'], secondLineEnabled: false } };
+  assert.deepEqual(buildSiteRuntimeConfig(disabled, { iconData }).footerLinks, []);
+  const icon = renderFooterIcon('definitely-unknown-icon', iconData);
+  assert.equal(icon, renderFooterIcon('Link', iconData));
+  assert.equal(renderFooterIcon('', {}), '');
+  assert.deepEqual(normaliseCategoryTitles({ A: '  Alpha ', B: 123, C: '', D: null }), { A: 'Alpha' });
+});

@@ -1,46 +1,21 @@
 /**
- * 版权年份计算工具
- * 根据配置自动计算版权年份范围
+ * 版权年份计算（纯函数，便于测试）。
+ * - autoRange=false：只显示起始年份；
+ * - 起始年份缺失、等于或晚于当前年份：只显示当前年份；
+ * - 其余情况显示“起始年份-当前年份”。
  */
-
-export interface CopyrightConfig {
-  startDate: string; // 格式：YYYY-MM-DD
-  autoRange: boolean; // 是否自动计算年份范围
+export interface CopyrightInfo {
+  startYear: number | null;
+  autoRange: boolean;
 }
 
-/**
- * 格式化版权年份
- * @param copyrightConfig 版权配置
- * @returns 格式化后的版权年份字符串
- */
-export function formatCopyrightYear(copyrightConfig: CopyrightConfig): string {
-  if (!copyrightConfig.autoRange) {
-    // 如果禁用自动范围，只显示开始年份
-    return copyrightConfig.startDate.split('-')[0];
+export function formatCopyrightYear(info: CopyrightInfo | null | undefined, now: Date = new Date()): string {
+  const currentYear = now.getFullYear();
+  const start = info && Number.isInteger(info.startYear) ? (info.startYear as number) : null;
+  const validStart = start !== null && start >= 1 && start <= 9999 ? start : null;
+  if (!info || info.autoRange === false) {
+    return String(validStart !== null && validStart < currentYear ? validStart : currentYear);
   }
-
-  try {
-    const startDate = new Date(copyrightConfig.startDate);
-    const currentDate = new Date();
-    const startYear = startDate.getFullYear();
-    const currentYear = currentDate.getFullYear();
-
-    // 计算年份差
-    const yearDiff = currentYear - startYear;
-
-    if (yearDiff <= 0) {
-      // 当前年份小于等于开始年份，只显示开始年份
-      return startYear.toString();
-    } else if (yearDiff >= 1) {
-      // 超过一年，显示年份范围
-      return `${startYear}-${currentYear}`;
-    } else {
-      // 不到一年，只显示开始年份
-      return startYear.toString();
-    }
-  } catch (error) {
-    console.error('版权年份格式化错误:', error);
-    // 出错时返回开始年份
-    return copyrightConfig.startDate.split('-')[0];
-  }
+  if (validStart === null || validStart >= currentYear) return String(currentYear);
+  return `${validStart}-${currentYear}`;
 }

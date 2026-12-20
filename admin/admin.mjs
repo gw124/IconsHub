@@ -1,0 +1,784 @@
+/**
+ * IconsHub 站内管理后台（管理员单人使用，照搬 Gallery 的后台设置方案）。
+ * 登录：GitHub OAuth App → Cloudflare Worker 换 token 并校验 ADMIN_USERS。
+ * 保存：浏览器用管理员 token 调用 GitHub Git Data API，把 config.yml 提交到代码分支（默认 main），
+ *       push 自动触发原有 build.yml 重新构建并部署到 Web 分支，全程不需要到 GitHub 网页操作。
+ * 设置范围：站点标题/描述、页脚名称/链接、版权起始年份、默认复制线路与 CDN 地址、四区域在线字体、页脚第二行社交链接。
+ */
+import {
+  GitHubApiError,
+  fetchGitHubUser,
+  readRepositoryFile,
+  publishCommit,
+  encodeBase64Utf8,
+  findPublishRun,
+} from './lib/github.mjs';
+import {
+  CONFIG_FILE_PATH,
+  formFromSiteConfig,
+  applySiteSettings,
+  parseSiteConfig,
+  serializeSiteConfig,
+} from './lib/settings.mjs';
+import {
+  MAX_FOOTER_LINKS,
+  defaultFooterSocial,
+  cloneFooterLinks,
+  createFooterLink,
+  searchFooterIcons,
+} from './lib/footer-settings.mjs';
+import {
+  CN_FONT_PRESETS,
+  EN_FONT_PRESETS,
+  defaultSiteFonts,
+  cloneSiteFonts,
+  matchFontPreset,
+  buildFontFamilyStack,
+  ensurePreviewFontLoaded,
+} from './lib/font-settings.mjs';
+
+const cfg = window.ICONSHUB_ADMIN_CONFIG || {};
+const OAUTH = {
+  clientId: String(cfg.clientId || '').trim(),
+  workerUrl: String(cfg.workerUrl || '').trim().replace(/\/+$/, ''),
+  redirectUri: String(cfg.redirectUri || '').trim() || new URL('./', window.location.href).href,
+  adminUsers: (Array.isArray(cfg.adminUsers) ? cfg.adminUsers : String(cfg.adminUsers || 'GWen124').split(','))
+    .map((u) => String(u).trim().replace(/^@/, '').toLowerCase()).filter(Boolean),
+};
+const REPO = {
+  owner: String(cfg.repoOwner || 'gw124').trim(),
+  name: String(cfg.repoName || 'IconsHub').trim(),
+  branch: String(cfg.contentBranch || 'main').trim(),
+};
+const AUTH_STORAGE_KEY = 'iconshub_admin_github_auth_v1';
+const STATE_STORAGE_KEY = 'iconshub_admin_oauth_state_v1';
+const POLL_INTERVAL_MS = 4000;
+const POLL_MAX_ATTEMPTS = 150;
+
+const state = {
+  token: null,
+  refreshToken: null,
+  expiresAt: null,
+  scope: '',
+  user: null,
+  config: null,
+  configText: '',
+  busy: false,
+  pollSeq: 0,
+  footerDraft: defaultFooterSocial(),
+  fontsDraft: defaultSiteFonts(),
+  iconData: null,
+  iconTargetIndex: null,
+  activeTab: 'site',
+};
+
+// IconsHub 实际使用的四个字体区域（与 Gallery 相同，标题/图标卡片/全局正文/页脚）。
+const FONT_REGION_META = [
+  { key: 'header', title: '网站主标题字体', note: '首页顶部大标题；可分别选择中文主字体与英文/数字字体', preview: 'Icons Hub · Inter 0123456789 · 中文标题预览' },
+  { key: 'cards', title: '图标卡片字体', note: '分类标题与图标名称；独立于全局正文字体设置', preview: 'Common - 常用 · Docker · Alist · 183 Icons' },
+  { key: 'global', title: '全局正文字体', note: '页面描述、统计、搜索框与按钮等界面文字', preview: '搜索图标名称 0123456789 · 简洁清晰的在线图标库' },
+  { key: 'footer', title: '页脚字体', note: '两行页脚的全部文字，包括版权、Powered by 与社交链接；独立配置在线字体', preview: 'Copyright © 2025-2026 · Github Blog Email 0123456789' },
+];
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function showBanner(message, type = 'info') {
+  const box = $('banner');
+  if (!message) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.className = `banner ${type}`;
+  box.textContent = message;
+}
+
+function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
+function errorMessage(error) { return error instanceof Error ? error.message : String(error); }
+
+/* ------------------------------------------------------------------ 后台分区导航（三个设置分区共用同一份 config.yml） */
+
+const ADMIN_TAB_NAMES = ['site', 'fonts', 'footer'];
+
+function readAdminTabFromLocation() {
+  const name = decodeURIComponent(String(window.location.hash || '').replace(/^#\/?/, ''));
+  return ADMIN_TAB_NAMES.includes(name) ? name : 'site';
+}
+
+/** 切换后台当前版面；所有版面读写同一份 config.yml。 */
+function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = false } = {}) {
+  const target = ADMIN_TAB_NAMES.includes(name) ? name : 'site';
+  state.activeTab = target;
+  document.querySelectorAll('[data-admin-tab]').forEach((button) => {
+    const active = button.dataset.adminTab === target;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+    button.tabIndex = active ? 0 : -1;
+    if (active && focusTab) button.focus();
+  });
+  document.querySelectorAll('.admin-view[data-view]').forEach((panel) => {
+    panel.hidden = panel.dataset.view !== target;
+  });
+  const dashboard = $('dashboard');
+  if (dashboard) dashboard.dataset.activeTab = target;
+  if (updateHash) {
+    try {
+      const url = new URL(window.location.href);
+      url.hash = target;
+      window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}${url.hash}`);
+    } catch { /* 忽略不可写的历史记录 */ }
+  }
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ------------------------------------------------------------------ OAuth（与 Gallery 相同的 GitHub OAuth App + Cloudflare Worker 方案） */
+
+function randomState() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function cleanOAuthParams() {
+  const url = new URL(window.location.href);
+  ['code', 'state', 'error', 'error_description', 'error_uri'].forEach((key) => url.searchParams.delete(key));
+  window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+}
+
+function clearStoredAuth() {
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(STATE_STORAGE_KEY); } catch { /* ignore */ }
+}
+
+function persistAuth() {
+  if (!state.token || !state.user) return;
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+      accessToken: state.token, refreshToken: state.refreshToken, expiresAt: state.expiresAt,
+      scope: state.scope, user: state.user,
+    }));
+  } catch { /* 存储不可用时仅保留本次会话 */ }
+}
+
+function restoreAuth() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved.accessToken !== 'string' || !saved.accessToken || !saved.user || typeof saved.user.login !== 'string') {
+      clearStoredAuth(); return;
+    }
+    state.token = saved.accessToken;
+    state.refreshToken = typeof saved.refreshToken === 'string' ? saved.refreshToken : null;
+    state.expiresAt = typeof saved.expiresAt === 'number' ? saved.expiresAt : null;
+    state.scope = typeof saved.scope === 'string' ? saved.scope : '';
+    state.user = { login: saved.user.login, name: saved.user.name || saved.user.login, avatar_url: saved.user.avatar_url || '' };
+  } catch { clearStoredAuth(); }
+}
+
+function logout(message = '') {
+  state.token = null; state.refreshToken = null; state.expiresAt = null; state.scope = ''; state.user = null;
+  state.config = null; state.configText = ''; state.iconData = null;
+  state.pollSeq += 1;
+  state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
+  const picker = $('icon-picker'); if (picker) picker.hidden = true;
+  clearStoredAuth();
+  $('dashboard').hidden = true;
+  $('user-area').hidden = true;
+  $('footer-links-manager').textContent = '';
+  $('fonts-editor').textContent = '';
+  $('settings-progress').textContent = '';
+  if (message) showBanner(message, 'warn');
+}
+
+const OAUTH_ENABLED = Boolean(OAUTH.clientId && OAUTH.workerUrl && OAUTH.adminUsers.length);
+
+async function postWorker(path, body) {
+  let response;
+  try {
+    response = await fetch(`${OAUTH.workerUrl}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+  } catch { throw new Error('无法连接登录服务，请检查网络或 Worker 配置'); }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || data.error) {
+    const raw = data && typeof data.error === 'string' ? data.error : `登录服务返回 HTTP ${response.status}`;
+    if (raw.startsWith('UNAUTHORIZED:')) throw new Error(`GitHub 账号 @${raw.slice('UNAUTHORIZED:'.length)} 不在本站管理员白名单中`);
+    throw new Error(raw || 'GitHub 登录失败');
+  }
+  return data;
+}
+
+async function applyTokenResponse(data, previousRefreshToken) {
+  if (!data.access_token) throw new Error('GitHub 未返回访问令牌');
+  const user = await fetchGitHubUser(data.access_token);
+  if (!OAUTH.adminUsers.includes(user.login.toLowerCase())) throw new Error(`当前 GitHub 账号 @${user.login} 不是本站管理员`);
+  state.token = data.access_token;
+  state.refreshToken = data.refresh_token || previousRefreshToken || null;
+  state.expiresAt = typeof data.expires_in === 'number' ? Date.now() + data.expires_in * 1000 : null;
+  state.scope = typeof data.scope === 'string' ? data.scope : '';
+  state.user = user;
+  persistAuth();
+}
+
+async function refreshAccessToken() {
+  if (!state.refreshToken) return false;
+  const previous = state.refreshToken;
+  try {
+    const data = await postWorker('/refresh', { refresh_token: previous });
+    await applyTokenResponse(data, previous);
+    return true;
+  } catch (error) {
+    console.warn('刷新 GitHub 登录失败：', errorMessage(error));
+    return false;
+  }
+}
+
+async function getValidToken() {
+  if (!state.token) throw new Error('请先使用 GitHub 登录');
+  if (state.expiresAt && state.refreshToken && Date.now() + 60 * 1000 >= state.expiresAt) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) { logout('GitHub 登录已过期，请重新登录'); throw new Error('GitHub 登录已过期，请重新登录'); }
+  }
+  return state.token;
+}
+
+function loginWithGitHub() {
+  if (!OAUTH_ENABLED) { showBanner('后台尚未配置 GitHub 登录（缺少 Client ID 或 Worker URL）', 'warn'); return; }
+  const stateValue = randomState();
+  try { sessionStorage.setItem(STATE_STORAGE_KEY, stateValue); }
+  catch { showBanner('浏览器禁止了 sessionStorage，无法安全发起登录', 'error'); return; }
+  const params = new URLSearchParams({
+    client_id: OAUTH.clientId,
+    redirect_uri: OAUTH.redirectUri,
+    scope: 'public_repo read:user',
+    state: stateValue,
+    allow_signup: 'false',
+  });
+  window.location.assign(`https://github.com/login/oauth/authorize?${params.toString()}`);
+}
+
+async function handleOAuthCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const returnedState = params.get('state');
+  const oauthError = params.get('error');
+  if (!code && !returnedState && !oauthError) return false;
+
+  let savedState = null;
+  try { savedState = sessionStorage.getItem(STATE_STORAGE_KEY); } catch { /* ignore */ }
+  const errorDescription = params.get('error_description');
+  cleanOAuthParams();
+  try { sessionStorage.removeItem(STATE_STORAGE_KEY); } catch { /* ignore */ }
+
+  if (oauthError) throw new Error(errorDescription || `GitHub 授权失败：${oauthError}`);
+  if (!code || !returnedState || !savedState || returnedState !== savedState) throw new Error('登录状态校验失败，请重新点击登录');
+  const data = await postWorker('/callback', { code, redirect_uri: OAUTH.redirectUri });
+  await applyTokenResponse(data);
+  return true;
+}
+
+function renderUserArea() {
+  const loggedIn = Boolean(state.token && state.user);
+  $('user-area').hidden = !loggedIn;
+  if (!loggedIn) return;
+  $('user-login').textContent = `@${state.user.login}`;
+  const avatar = $('user-avatar');
+  if (/^https:\/\//.test(state.user.avatar_url || '')) { avatar.src = state.user.avatar_url; avatar.hidden = false; } else avatar.hidden = true;
+}
+
+function checkWriteScope() {
+  const scopes = state.scope.split(/[ ,]+/).filter(Boolean);
+  if (scopes.length && !scopes.includes('public_repo') && !scopes.includes('repo')) {
+    return '本次 GitHub 授权不包含公共仓库写入权限（public_repo）。请退出后重新登录并在授权页同意。';
+  }
+  return '';
+}
+
+/* ------------------------------------------------------------------ 读取 config.yml 并填充设置表单 */
+
+async function loadWorkspace() {
+  const token = await getValidToken();
+  const configText = await readRepositoryFile(token, REPO.owner, REPO.name, CONFIG_FILE_PATH, REPO.branch);
+  const config = parseSiteConfig(configText);
+  state.configText = configText;
+  state.config = config;
+  fillSettingsForm();
+}
+
+function fillSettingsForm() {
+  const form = formFromSiteConfig(state.config || {});
+  $('setting-title').value = form.title;
+  $('setting-description').value = form.description;
+  $('setting-footer').value = form.footer;
+  $('setting-footer-link').value = form.footerLink;
+  $('setting-start-date').value = form.startYear;
+  $('setting-cdn-mode').value = form.cdnDefaultMode;
+  $('setting-cdn-base').value = form.cdnBaseUrl;
+  state.fontsDraft = cloneSiteFonts(form.fonts || defaultSiteFonts());
+  renderFontsEditor();
+  const social = form.footerSocial || defaultFooterSocial();
+  state.footerDraft = { secondLineEnabled: Boolean(social.secondLineEnabled), links: cloneFooterLinks(social.links) };
+  $('footer-second-line-enabled').checked = state.footerDraft.secondLineEnabled;
+  renderFooterEditor();
+}
+
+/* ------------------------------ 在线字体编辑器（照搬 Gallery / HomePage FontRegionEditor） ------------------------------ */
+
+function refreshFontPreview(regionKey, preview) {
+  if (!preview || !state.fontsDraft) return;
+  const cfgFont = state.fontsDraft[regionKey];
+  const meta = FONT_REGION_META.find((item) => item.key === regionKey);
+  if (!cfgFont || !meta) return;
+  ensurePreviewFontLoaded(cfgFont.fontA, regionKey, 'a');
+  ensurePreviewFontLoaded(cfgFont.fontB, regionKey, 'b');
+  preview.style.fontFamily = buildFontFamilyStack(cfgFont.fontA, cfgFont.fontB, regionKey);
+}
+
+function renderFontsEditor() {
+  const host = $('fonts-editor');
+  host.textContent = '';
+  if (!state.fontsDraft) state.fontsDraft = defaultSiteFonts();
+  for (const meta of FONT_REGION_META) {
+    const key = meta.key;
+    const cfgFont = state.fontsDraft[key];
+    const row = el('div', 'font-region');
+    row.dataset.fontRegion = key;
+
+    const head = el('div', 'font-region-head');
+    const title = el('div', 'font-region-title');
+    title.appendChild(el('strong', '', meta.title));
+    title.appendChild(el('span', '', meta.note));
+    head.appendChild(title);
+    row.appendChild(head);
+
+    const grid = el('div', 'font-pair-grid');
+    const makePresetSelect = (presets, field, label) => {
+      const select = document.createElement('select');
+      select.className = 'font-control'; select.setAttribute('aria-label', label);
+      const custom = el('option', '', '当前为自定义（见下方输入框）'); custom.value = '__custom__'; custom.disabled = true; select.appendChild(custom);
+      for (const preset of presets) { const option = el('option', '', preset.label); option.value = preset.value; select.appendChild(option); }
+      select.value = matchFontPreset(cfgFont[field], presets);
+      select.disabled = state.busy;
+      return select;
+    };
+    const cnSelect = makePresetSelect(CN_FONT_PRESETS, 'fontA', `${meta.title}：快速选择中文字体`);
+    const enSelect = makePresetSelect(EN_FONT_PRESETS, 'fontB', `${meta.title}：快速选择英文数字字体`);
+    grid.appendChild(cnSelect); grid.appendChild(enSelect);
+
+    const makeTextInput = (field, placeholder, label) => {
+      const input = document.createElement('input');
+      input.type = 'text'; input.className = 'font-control'; input.maxLength = 500;
+      input.value = cfgFont[field]; input.placeholder = placeholder; input.autocomplete = 'off'; input.spellcheck = false;
+      input.setAttribute('aria-label', label);
+      input.disabled = state.busy;
+      return input;
+    };
+    const aInput = makeTextInput('fontA', '自定义中文字体名，或 Google Fonts CSS / 字体文件直链', `${meta.title}：中文字体名或直链`);
+    const bInput = makeTextInput('fontB', '自定义英文/数字字体名，或 Google Fonts CSS / 字体文件直链', `${meta.title}：英文数字字体名或直链`);
+    grid.appendChild(aInput); grid.appendChild(bInput);
+    row.appendChild(grid);
+
+    const preview = el('div', 'font-region-preview', meta.preview);
+    preview.dataset.fontPreview = key;
+    row.appendChild(preview);
+    host.appendChild(row);
+
+    cnSelect.addEventListener('change', () => {
+      if (!CN_FONT_PRESETS.some((preset) => preset.value === cnSelect.value)) return;
+      cfgFont.fontA = cnSelect.value; aInput.value = cnSelect.value; refreshFontPreview(key, preview);
+    });
+    enSelect.addEventListener('change', () => {
+      if (!EN_FONT_PRESETS.some((preset) => preset.value === enSelect.value)) return;
+      cfgFont.fontB = enSelect.value; bInput.value = enSelect.value; refreshFontPreview(key, preview);
+    });
+    aInput.addEventListener('input', () => { cfgFont.fontA = aInput.value; refreshFontPreview(key, preview); });
+    bInput.addEventListener('input', () => { cfgFont.fontB = bInput.value; refreshFontPreview(key, preview); });
+    refreshFontPreview(key, preview);
+  }
+}
+
+/* ------------------------------ Footer 第二行编辑器（照搬 Gallery / HomePage） ------------------------------ */
+
+function createFooterIconElement(iconName) {
+  const icons = state.iconData && state.iconData.icons ? state.iconData.icons : {};
+  const normalized = String(iconName || '').trim().replace(/^(xicon:|fa:)/i, '');
+  const entry = Object.prototype.hasOwnProperty.call(icons, normalized) ? icons[normalized] : null;
+  const fallback = Object.prototype.hasOwnProperty.call(icons, 'Link') ? icons.Link : null;
+  const chosen = entry || fallback;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'footer-link-icon-svg');
+  svg.setAttribute('viewBox', chosen && chosen.viewBox ? chosen.viewBox : '0 0 512 512');
+  svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
+  svg.setAttribute('fill', 'currentColor'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+  if (chosen && typeof chosen.body === 'string') {
+    // 图标 body 来自构建产物内的受信任 @vicons/fa 数据，不是用户输入
+    svg.innerHTML = chosen.body;
+  }
+  return svg;
+}
+
+function renderFooterEditor() {
+  const host = $('footer-links-manager');
+  host.textContent = '';
+  const draft = state.footerDraft || defaultFooterSocial();
+  $('footer-second-line-enabled').checked = Boolean(draft.secondLineEnabled);
+  if (!draft.links.length) {
+    host.appendChild(el('div', 'footer-empty muted', '还没有 Footer 第二行链接，点击上方按钮添加。'));
+    updateActionButtons();
+    return;
+  }
+  draft.links.forEach((link, index) => {
+    const item = el('div', `footer-edit-item${link.enabled ? '' : ' is-hidden-link'}`);
+    const head = el('div', 'footer-edit-head');
+    const title = el('div', 'footer-edit-title');
+    title.appendChild(el('span', 'footer-link-index', String(index + 1)));
+    const nameLabel = el('span', 'footer-edit-name', link.name || '未命名链接');
+    title.appendChild(nameLabel);
+    if (!link.enabled) title.appendChild(el('span', 'footer-hidden-badge', '已隐藏'));
+    head.appendChild(title);
+
+    const controls = el('div', 'footer-edit-controls');
+    const toggleLabel = el('label', 'footer-link-toggle');
+    toggleLabel.title = link.enabled ? '点击在图标库隐藏' : '点击在图标库显示';
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox'; toggle.checked = link.enabled; toggle.disabled = state.busy;
+    toggle.setAttribute('aria-label', `显示或隐藏 Footer 第 ${index + 1} 个链接`);
+    toggle.addEventListener('change', () => { link.enabled = toggle.checked; renderFooterEditor(); });
+    toggleLabel.appendChild(toggle);
+    toggleLabel.appendChild(el('span', '', link.enabled ? '显示' : '隐藏'));
+    controls.appendChild(toggleLabel);
+
+    const makeButton = (text, label, locked, handler, danger = false) => {
+      const button = el('button', `icon-btn${danger ? ' danger' : ''}`, text);
+      button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
+      button.dataset.locked = locked ? '1' : '0'; button.disabled = locked || state.busy;
+      button.addEventListener('click', handler);
+      return button;
+    };
+    controls.appendChild(makeButton('↑', `上移 Footer 第 ${index + 1} 个链接`, index === 0, () => moveFooterLink(index, -1)));
+    controls.appendChild(makeButton('↓', `下移 Footer 第 ${index + 1} 个链接`, index === draft.links.length - 1, () => moveFooterLink(index, 1)));
+    controls.appendChild(makeButton('✕', `删除 Footer 第 ${index + 1} 个链接`, false, () => removeFooterLink(index), true));
+    head.appendChild(controls);
+
+    const fields = el('div', 'footer-edit-fields');
+    const makeField = (labelText, control) => {
+      const label = el('label', 'field');
+      label.appendChild(el('span', '', labelText));
+      label.appendChild(control);
+      return label;
+    };
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text'; nameInput.maxLength = 100; nameInput.value = link.name; nameInput.placeholder = '例如：Github';
+    nameInput.autocomplete = 'off'; nameInput.disabled = state.busy;
+    nameInput.addEventListener('input', () => { link.name = nameInput.value; nameLabel.textContent = link.name || '未命名链接'; });
+    fields.appendChild(makeField('名称', nameInput));
+
+    const urlInput = document.createElement('input');
+    urlInput.type = 'text'; urlInput.inputMode = 'url'; urlInput.maxLength = 2048; urlInput.value = link.url;
+    urlInput.placeholder = 'https://example.com/ 或 mailto:name@example.com'; urlInput.autocomplete = 'off'; urlInput.spellcheck = false;
+    urlInput.disabled = state.busy;
+    urlInput.addEventListener('input', () => { link.url = urlInput.value; });
+    fields.appendChild(makeField('URL', urlInput));
+
+    const iconField = el('div', 'field');
+    iconField.appendChild(el('span', '', '图标（xicon）'));
+    const iconButton = el('button', 'icon-select');
+    iconButton.type = 'button'; iconButton.title = '选择页脚图标'; iconButton.disabled = state.busy;
+    iconButton.appendChild(createFooterIconElement(link.icon));
+    iconButton.appendChild(el('span', '', link.icon || 'Link'));
+    iconButton.addEventListener('click', () => openIconPicker(index));
+    iconField.appendChild(iconButton);
+    fields.appendChild(iconField);
+
+    item.appendChild(head);
+    item.appendChild(fields);
+    host.appendChild(item);
+  });
+  updateActionButtons();
+}
+
+function moveFooterLink(index, offset) {
+  const links = state.footerDraft.links;
+  const target = index + offset;
+  if (target < 0 || target >= links.length) return;
+  const [item] = links.splice(index, 1);
+  if (item) links.splice(target, 0, item);
+  renderFooterEditor();
+}
+
+function removeFooterLink(index) {
+  state.footerDraft.links.splice(index, 1);
+  renderFooterEditor();
+}
+
+async function loadFooterIcons() {
+  if (state.iconData) return;
+  try {
+    const response = await fetch('./footer-icons.json', { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (!data || typeof data.icons !== 'object') throw new Error('图标数据格式无效');
+    state.iconData = data;
+  } catch (error) {
+    console.warn('加载页脚图标库失败：', errorMessage(error));
+    state.iconData = { icons: {}, aliases: {}, names: [] };
+  }
+}
+
+function renderIconGrid(query) {
+  const grid = $('icon-picker-grid');
+  grid.textContent = '';
+  const names = searchFooterIcons(state.iconData || {}, query);
+  const hasIcons = state.iconData && state.iconData.names && state.iconData.names.length > 0;
+  $('icon-picker-status').textContent = hasIcons
+    ? `${names.length} 个图标${names.length ? ' · 点击选择' : ''}`
+    : '图标库未加载，链接仍可保存，未知图标在页脚回退为 Link。';
+  if (!names.length) { grid.appendChild(el('div', 'icon-picker-empty', hasIcons ? '没有匹配的图标，试试中文别名或英文名称。' : '暂无图标数据')); return; }
+  const current = ((state.footerDraft && state.footerDraft.links[state.iconTargetIndex]?.icon) || '').replace(/^(xicon:|fa:)/i, '');
+  for (const name of names) {
+    const option = el('button', `icon-option${name === current ? ' selected' : ''}`);
+    option.type = 'button'; option.title = name; option.setAttribute('aria-label', `选择图标 ${name}`);
+    option.appendChild(createFooterIconElement(name));
+    option.appendChild(el('span', '', name));
+    option.addEventListener('click', () => {
+      const link = state.footerDraft && state.footerDraft.links[state.iconTargetIndex];
+      if (link) { link.icon = name; closeIconPicker(); renderFooterEditor(); }
+    });
+    grid.appendChild(option);
+  }
+}
+
+function openIconPicker(index) {
+  if (state.busy || !state.footerDraft || !state.footerDraft.links[index]) return;
+  state.iconTargetIndex = index;
+  $('icon-picker-search').value = '';
+  renderIconGrid('');
+  $('icon-picker').hidden = false;
+  $('icon-picker-search').focus();
+}
+
+function closeIconPicker() {
+  $('icon-picker').hidden = true;
+  state.iconTargetIndex = null;
+}
+
+/* ------------------------------------------------------------------ 交互状态 / 保存与发布状态 */
+
+function updateActionButtons() {
+  $('save-settings-btn').disabled = state.busy;
+  const footerCount = state.footerDraft && state.footerDraft.links ? state.footerDraft.links.length : 0;
+  $('add-footer-link').disabled = state.busy || footerCount >= MAX_FOOTER_LINKS;
+  $('add-footer-link').textContent = `＋ 添加链接（${footerCount}/${MAX_FOOTER_LINKS}）`;
+  document.querySelectorAll('#footer-links-manager input, #footer-links-manager button').forEach((control) => {
+    control.disabled = state.busy || control.dataset.locked === '1';
+  });
+  document.querySelectorAll('#fonts-editor .font-control').forEach((control) => { control.disabled = state.busy; });
+  document.querySelectorAll('#settings-form input, #settings-form select, #settings-form textarea').forEach((control) => {
+    control.disabled = state.busy;
+  });
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  updateActionButtons();
+}
+
+function explainFailure(error, progressElement) {
+  if (error instanceof GitHubApiError && error.status === 401) {
+    logout('GitHub 登录已过期或令牌无效，请重新登录');
+  }
+  if (progressElement) progressElement.textContent = `❌ ${errorMessage(error)}`;
+  showBanner(errorMessage(error), 'error');
+}
+
+function setProgress(seq, text) {
+  if (seq !== undefined && seq !== state.pollSeq) return;
+  const progress = $('settings-progress');
+  if (progress) progress.textContent = text;
+}
+
+/** 轮询 GitHub Actions：找到与提交 SHA 匹配的 push 工作流并反馈排队 / 构建 / 上线状态。 */
+async function watchPublish(commitSha) {
+  const seq = ++state.pollSeq;
+  const token = state.token;
+  const short = commitSha.slice(0, 7);
+  setProgress(seq, `⏳ 提交 ${short} 已推送，等待构建…`);
+  for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
+    await delay(attempt === 0 ? 1500 : POLL_INTERVAL_MS);
+    if (seq !== state.pollSeq) return;
+    let run;
+    try { run = await findPublishRun(token, REPO.owner, REPO.name, REPO.branch, commitSha); }
+    catch (error) { console.warn('查询发布状态失败：', error); continue; }
+    if (!run) continue;
+    if (run.status === 'completed') {
+      if (run.conclusion === 'success') {
+        setProgress(seq, `✅ 已发布上线 · 提交 ${short}`);
+        showBanner(`✅ 设置已保存并发布上线（提交 ${short}），刷新前台即可看到。`, 'ok');
+      } else {
+        setProgress(seq, `❌ 发布失败 · 提交 ${short}`);
+        showBanner(`❌ 设置已提交（${short}），但 GitHub Actions 构建/部署未成功（运行 #${run.id}，${run.conclusion || 'unknown'}），请检查 Actions 日志后重试。`, 'error');
+      }
+      return;
+    }
+    setProgress(seq, run.status === 'in_progress' ? `⏳ 正在构建并部署… · ${short}` : `⏳ 已排队，等待构建… · ${short}`);
+  }
+  if (seq === state.pollSeq) {
+    setProgress(seq, `⌛ 等待发布状态超时 · ${short}`);
+    showBanner(`等待发布状态超时（提交 ${short}）。提交已成功，请稍后刷新前台确认。`, 'warn');
+  }
+}
+
+/* ------------------------------------------------------------------ 收集表单并提交到 config.yml */
+
+function collectSettingsForm() {
+  return {
+    title: $('setting-title').value,
+    description: $('setting-description').value,
+    footer: $('setting-footer').value,
+    footerLink: $('setting-footer-link').value,
+    startYear: $('setting-start-date').value.trim(),
+    cdnDefaultMode: $('setting-cdn-mode').value,
+    cdnBaseUrl: $('setting-cdn-base').value,
+    footerSocial: {
+      secondLineEnabled: $('footer-second-line-enabled').checked,
+      links: cloneFooterLinks(state.footerDraft ? state.footerDraft.links : []),
+    },
+    fonts: cloneSiteFonts(state.fontsDraft || defaultSiteFonts()),
+  };
+}
+
+async function handleSaveSettings(event) {
+  if (event) event.preventDefault();
+  if (state.busy) return;
+  const progress = $('settings-progress');
+  progress.textContent = '';
+  showBanner('');
+  let token; let nextConfig; let text;
+  try {
+    token = await getValidToken();
+    nextConfig = applySiteSettings(state.config, collectSettingsForm());
+    // 语义比较而不是文本比较：config.yml 带注释/缩进习惯，未修改任何设置时不应重写文件。
+    if (JSON.stringify(nextConfig) === JSON.stringify(state.config)) { progress.textContent = '设置没有变化'; return; }
+    text = serializeSiteConfig(nextConfig);
+  } catch (error) { explainFailure(error, progress); return; }
+
+  setBusy(true);
+  try {
+    progress.textContent = `正在保存设置到 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}…`;
+    const result = await publishCommit({
+      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch,
+      message: 'Update IconsHub settings via IconsHub admin',
+      files: [{ path: CONFIG_FILE_PATH, base64: encodeBase64Utf8(text) }],
+      onProgress: (event) => { progress.textContent = event.text; },
+    });
+    progress.textContent = `✅ 设置已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
+    showBanner(`设置已保存到 ${REPO.branch} 分支，正在自动构建发布，通常需要 1–2 分钟。`, 'ok');
+    await loadWorkspace();
+    void watchPublish(result.commitSha);
+  } catch (error) { explainFailure(error, progress); }
+  finally { setBusy(false); }
+}
+
+/* ------------------------------------------------------------------ 启动 */
+
+function bindEvents() {
+  $('logout-btn').addEventListener('click', () => { logout(); window.location.assign(new URL('../', window.location.href).href); });
+  $('settings-form').addEventListener('submit', handleSaveSettings);
+  $('footer-second-line-enabled').addEventListener('change', (event) => {
+    state.footerDraft.secondLineEnabled = event.target.checked;
+  });
+  $('add-footer-link').addEventListener('click', () => {
+    if (state.busy || !state.footerDraft) return;
+    if (state.footerDraft.links.length >= MAX_FOOTER_LINKS) return;
+    state.footerDraft.links.push(createFooterLink());
+    renderFooterEditor();
+    const rows = document.querySelectorAll('#footer-links-manager .footer-edit-item');
+    const last = rows[rows.length - 1];
+    const input = last && last.querySelector('input[type="text"]');
+    if (input) input.focus();
+  });
+  $('icon-picker-search').addEventListener('input', (event) => renderIconGrid(event.target.value));
+  $('icon-picker-close').addEventListener('click', closeIconPicker);
+  document.querySelectorAll('[data-icon-close]').forEach((node) => node.addEventListener('click', closeIconPicker));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('icon-picker').hidden) closeIconPicker();
+  });
+
+  const tabs = Array.from(document.querySelectorAll('[data-admin-tab]'));
+  tabs.forEach((button) => button.addEventListener('click', () => activateAdminTab(button.dataset.adminTab)));
+  const tabsBar = document.querySelector('.admin-tabs');
+  if (tabsBar) {
+    tabsBar.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      const index = tabs.findIndex((button) => button.dataset.adminTab === state.activeTab);
+      if (index < 0) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      activateAdminTab(tabs[next].dataset.adminTab, { focusTab: true });
+    });
+  }
+  activateAdminTab(readAdminTabFromLocation(), { updateHash: false, scroll: false });
+}
+
+async function boot() {
+  bindEvents();
+  $('config-state').textContent = OAUTH_ENABLED ? 'GitHub 登录已配置' : 'GitHub 登录未配置';
+  if (!OAUTH_ENABLED) {
+    $('dashboard').hidden = true;
+    $('config-warning').hidden = false;
+    $('config-warning').textContent = '后台登录尚未完成配置：需要 IconsHub 专用 GitHub OAuth App 的 Client ID / Client Secret 与 Cloudflare Worker。请按 cloudflare-worker/iconshub-oauth/README.md 完成一次性设置，并在仓库 Actions Variables 配置 ICONSHUB_ADMIN_* 后重新构建发布。';
+    return;
+  }
+
+  // 不再提供独立登录页：未登录访问 /admin/ 或点击 Footer 的 Login 都直接进入 GitHub 授权。
+  let callbackError = null;
+  try { await handleOAuthCallback(); }
+  catch (error) { clearStoredAuth(); callbackError = error; showBanner(errorMessage(error), 'error'); }
+  if (!state.token) restoreAuth();
+  if (!state.token) {
+    if (callbackError) return; // 回调 / 白名单失败时显示错误，避免自动重试造成循环
+    $('dashboard').hidden = true;
+    showBanner('正在前往 GitHub 授权…', 'info');
+    loginWithGitHub();
+    return;
+  }
+
+  try {
+    let token = await getValidToken();
+    let user;
+    try { user = await fetchGitHubUser(token); }
+    catch (error) {
+      if (error instanceof GitHubApiError && error.status === 401 && state.refreshToken && await refreshAccessToken()) {
+        token = state.token; user = await fetchGitHubUser(token);
+      } else throw error;
+    }
+    if (!OAUTH.adminUsers.includes(user.login.toLowerCase())) { logout(`当前 GitHub 账号 @${user.login} 不是本站管理员`); return; }
+    state.user = user; persistAuth(); renderUserArea();
+    const scopeWarning = checkWriteScope();
+    $('dashboard').hidden = false;
+    setBusy(true);
+    try {
+      await loadFooterIcons();
+      await loadWorkspace();
+      if (scopeWarning) showBanner(scopeWarning, 'warn');
+      else showBanner(`已登录 @${user.login}，设置来自 ${REPO.owner}/${REPO.name} 的 ${REPO.branch} 分支 ${CONFIG_FILE_PATH}。保存后会提交并自动发布。`, 'info');
+    }
+    catch (error) { explainFailure(error); }
+    finally { setBusy(false); }
+  } catch (error) {
+    console.warn(error);
+    if (error instanceof GitHubApiError && error.status === 401) logout('GitHub 登录已过期，请重新登录');
+    else { $('dashboard').hidden = true; showBanner(`读取登录状态失败：${errorMessage(error)}`, 'warn'); }
+  }
+}
+
+boot();

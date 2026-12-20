@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  CONFIG_FILE_PATH,
+  formFromSiteConfig,
+  applySiteSettings,
+  parseSiteConfig,
+  serializeSiteConfig,
+  validateFooterLink,
+  validateStartYear,
+  validateCdnBaseUrl,
+  validateCopyMode,
+} from '../../admin/lib/settings.mjs';
+
+const repoConfigText = fs.readFileSync(new URL('../../config.yml', import.meta.url), 'utf8');
+const repoConfig = parseSiteConfig(repoConfigText);
+
+test('config.yml 可由 YAML Core Schema 解析，未加引号的日期不会被转成 Date', () => {
+  assert.equal(CONFIG_FILE_PATH, 'config.yml');
+  assert.equal(repoConfig.site.title, 'Icons Hub');
+  assert.equal(repoConfig.deployment.branch, 'Web');
+  assert.equal(repoConfig.copyright.startDate, '2025-01-01');
+  assert.equal(typeof repoConfig.copyright.startDate, 'string');
+  const unquoted = parseSiteConfig('copyright:\n  startDate: 2025-01-01\n  autoRange: false\n');
+  assert.equal(unquoted.copyright.startDate, '2025-01-01');
+  assert.equal(unquoted.copyright.autoRange, false);
+  assert.throws(() => parseSiteConfig('- just\n- a list\n'), /顶层必须是对象/);
+  assert.throws(() => parseSiteConfig('a: [unterminated'), /不是合法的 YAML/);
+});
+
+test('读取现有 config.yml 为表单，得到站点信息、默认线路与页脚设置', () => {
+  const form = formFromSiteConfig(repoConfig);
+  assert.equal(form.title, 'Icons Hub');
+  assert.equal(form.description, repoConfig.site.description);
+  assert.equal(form.footer, 'ICONS.GW124.COM');
+  assert.equal(form.footerLink, 'https://github.com/GWen124/IconsHub');
+  assert.equal(form.startYear, '2025');
+  assert.equal(form.cdnDefaultMode, 'cdn');
+  assert.equal(form.cdnBaseUrl, '');
+  assert.deepEqual(form.footerSocial.links.map((x) => [x.name, x.enabled]), [['Github', true], ['Blog', true], ['Email', true], ['Telegram', false]]);
+  assert.deepEqual(form.fonts.header, { fontA: '', fontB: 'Inter' });
+  assert.throws(() => formFromSiteConfig(null), /顶层必须是对象/);
+});
+
+test('保存设置后再次读取是同一个语义对象：不会因注释 / 格式差异反复提交', () => {
+  const form = formFromSiteConfig(repoConfig);
+  const saved = applySiteSettings(repoConfig, form);
+  // 第一次保存会补齐默认 fonts 块；deployment 与其它未知字段原样保留
+  assert.deepEqual(saved.fonts.header, { fontA: '', fontB: 'Inter' });
+  assert.deepEqual(saved.deployment, repoConfig.deployment);
+  const text = serializeSiteConfig(saved);
+  const reparsed = parseSiteConfig(text);
+  assert.deepEqual(reparsed, saved);
+  const secondForm = formFromSiteConfig(reparsed);
+  const second = applySiteSettings(reparsed, secondForm);
+  assert.equal(JSON.stringify(second), JSON.stringify(reparsed));
+  assert.match(text, /footer-social:/);
+  assert.match(text, /defaultMode: cdn/);
+  assert.ok(text.endsWith('\n'));
+});
+
+test('修改标题、描述、页脚、版权年份、线路与 CDN 地址并按 schema 写回', () => {
+  const form = formFromSiteConfig(repoConfig);
+  const next = applySiteSettings(repoConfig, {
+    ...form,
+    title: '  我的图标库  ',
+    description: ' NAS 仪表板图标 ',
+    footer: ' ICON.LAB ',
+    footerLink: 'https://icons.example.com',
+    startYear: '2023',
+    cdnDefaultMode: 'direct',
+    cdnBaseUrl: 'https://cdn.example.com/icons///',
+  });
+  assert.equal(next.site.title, '我的图标库');
+  assert.equal(next.site.description, 'NAS 仪表板图标');
+  assert.equal(next.footer.websiteText, 'ICON.LAB');
+  assert.equal(next.footer.websiteUrl, 'https://icons.example.com');
+  assert.equal(next.copyright.startDate, '2023-01-01');
+  assert.equal(next.copyright.autoRange, true, '保留原有 autoRange');
+  assert.equal(next.cdn.defaultMode, 'direct');
+  assert.equal(next.cdn.baseUrl, 'https://cdn.example.com/icons');
+  // 原始对象不被修改
+  assert.equal(repoConfig.site.title, 'Icons Hub');
+  assert.equal(repoConfig.cdn.defaultMode, 'cdn');
+
+  // 年份不变保留原始日期写法；留空则删除起始日期（前台从今年开始）
+  assert.equal(applySiteSettings(repoConfig, { ...form, startYear: '2025' }).copyright.startDate, '2025-01-01');
+  const cleared = applySiteSettings(repoConfig, { ...form, startYear: '' });
+  assert.equal('startDate' in cleared.copyright, false);
+  assert.equal(cleared.copyright.autoRange, true);
+  // 清空自定义 CDN 地址回退自动生成；保留未知部署字段
+  const auto = applySiteSettings(repoConfig, { ...form, cdnBaseUrl: '' , cdnDefaultMode: 'cdn' });
+  assert.equal('baseUrl' in auto.cdn, false);
+  assert.equal(auto.deployment.domain, 'icons.gw124.com');
+});
+
+test('表单校验：空标题、控制字符、危险链接、非法年份、非法 CDN / 线路都会被拒绝', () => {
+  const form = formFromSiteConfig(repoConfig);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, title: '   ' }), /网站标题不能为空/);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, title: 'x'.repeat(121) }), /不能超过 120/);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, description: 'a\u0007b' }), /非法控制字符/);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, footer: '' }), /页脚名称不能为空/);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com', 'https://user:pass@example.com']) {
+    assert.throws(() => validateFooterLink(bad), /页脚链接/, bad);
+  }
+  assert.equal(validateFooterLink(''), '#');
+  assert.equal(validateFooterLink('#top'), '#top');
+  assert.equal(validateFooterLink('/icons'), '/icons');
+  assert.equal(validateFooterLink('mailto:a@b.com'), 'mailto:a@b.com');
+  for (const bad of ['25', '20255', 'abcd', '2025-01', '0000']) assert.throws(() => validateStartYear(bad), /版权起始年份/, bad);
+  assert.equal(validateStartYear(''), '');
+  assert.equal(validateStartYear('2025'), '2025');
+  for (const bad of ['javascript:alert(1)', 'ftp://cdn.example.com', '//cdn.example.com', '/icon', 'https://user:pass@cdn.example.com/x', 'https://cdn.example.com/icon?x=1', 'https://cdn.example.com/icon#v2']) {
+    assert.throws(() => validateCdnBaseUrl(bad), /CDN 地址/, bad);
+  }
+  assert.equal(validateCdnBaseUrl(' https://cdn.example.com/icon/// '), 'https://cdn.example.com/icon');
+  assert.equal(validateCdnBaseUrl('https://cdn.example.com/图标 库'), 'https://cdn.example.com/%E5%9B%BE%E6%A0%87%20%E5%BA%93');
+  assert.equal(validateCdnBaseUrl(''), '');
+  assert.throws(() => validateCopyMode('auto'), /默认复制线路/);
+  assert.equal(validateCopyMode('direct'), 'direct');
+  // 表单里 footerSocial / fonts 的非法值沿用它俩自己的校验错误
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, footerSocial: { secondLineEnabled: true, links: [{ name: 'X', url: 'javascript:1', icon: 'Link', enabled: true }] } }), /URL 只允许/);
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, fonts: { header: { fontA: 'x; y', fontB: 'Inter' }, cards: {}, global: {}, footer: {} } }), /字体|格式无效/);
+});

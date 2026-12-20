@@ -45,7 +45,8 @@ function scanIcons() {
                 .map(dirent => dirent.name)
                 .filter(name => {
                     const ext = path.extname(name).toLowerCase();
-                    return ['.png', '.jpg', '.jpeg', '.svg', '.webp'].includes(ext);
+                    // ico 也允许：浏览器可直接显示，仓库里的 樂_ICO.ico 之前因被过滤而漏收录
+                    return ['.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico'].includes(ext);
                 })
                 .sort(); // 按文件名排序
             
@@ -70,22 +71,9 @@ function scanIcons() {
         // 写入 JSON 文件
         fs.writeFileSync(outputFile, JSON.stringify(iconData, null, 2), 'utf8');
         
-        // 复制 category-titles.json 到 public 目录
-        const categoryTitlesSource = path.join(__dirname, '../category-titles.json');
-        const categoryTitlesPublic = path.join(__dirname, '../public/category-titles.json');
-        if (fs.existsSync(categoryTitlesSource)) {
-            fs.copyFileSync(categoryTitlesSource, categoryTitlesPublic);
-            console.log('📋 已同步 category-titles.json 到 public 目录');
-        }
-        
-        // 复制 config.yml 到 public 目录
-        const configSource = path.join(__dirname, '../config.yml');
-        const configPublic = path.join(__dirname, '../public/config.yml');
-        if (fs.existsSync(configSource)) {
-            fs.copyFileSync(configSource, configPublic);
-            console.log('⚙️  已同步 config.yml 到 public 目录');
-        }
-        
+        // 说明：category-titles.json 与 config.yml 不再复制到 public/。
+        // 构建时由 scripts/build-runtime-config.mjs 统一生成前台运行配置（src/generated/site-config.json），
+        // 避免浏览器端重复解析 YAML，也避免 public/ 里出现容易过期的副本。
         console.log('🎉 图标数据生成完成！');
         console.log(`📊 总计: ${Object.keys(iconData).length} 个分类, ${Object.values(iconData).reduce((total, items) => total + items.length, 0)} 个图标`);
         

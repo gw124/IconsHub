@@ -1,22 +1,57 @@
 # IconsHub 配置文件
-# 用于配置图标库的各种设置
+# 用于配置图标库的各种设置。除 deployment（部署分支与域名）外，其余设置都可以在站内后台 /admin/ 修改。
 
 # 网站基本信息
 site:
   title: "Icons Hub"
   description: "提供在线图标链接，用于个人NAS设备显示使用，禁止用于商业用途"
-  
+
 # GitHub Pages 部署配置
 deployment:
   branch: "Web"
   domain: "icons.gw124.com"
 
-# 版权信息配置
+# 版权信息配置：startDate 为起始日期（后台以年份形式编辑），autoRange 为 true 时显示“起始年-当前年”
 copyright:
   startDate: "2025-01-01"
   autoRange: true
 
-# 页脚配置
+# 页脚第一行：Copyright © 年份 网站名称 • Powered by Wen
 footer:
   websiteText: "ICONS.GW124.COM"
   websiteUrl: "https://github.com/GWen124/IconsHub"
+
+# 页脚第二行：公开社交链接（与 Gallery 的 footer-social 结构一致，可在 /admin/ 的“页脚”中管理）
+footer-social:
+  secondLineEnabled: true
+  links:
+    - name: "Github"
+      url: "https://github.com/GWen124"
+      icon: "Github"
+      enabled: true
+    - name: "Blog"
+      url: "https://blog.gw124.com/"
+      icon: "Blog"
+      enabled: true
+    - name: "Email"
+      url: "mailto:admin@gw124.com"
+      icon: "Envelope"
+      enabled: true
+    - name: "Telegram"
+      url: "https://t.me/WenGe124_Bot"
+      icon: "Telegram"
+      enabled: false
+
+# 首页“直连 / CDN”复制线路开关
+cdn:
+  # 访客首次访问时的默认线路：cdn 或 direct；切换后保存在浏览器本地
+  defaultMode: "cdn"
+  # CDN 基地址（末尾不带 /）。留空则自动使用 jsDelivr：https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon
+  baseUrl: ""
+
+# 在线字体（可选，省略时使用默认的 Inter + 系统默认中文字体；在 /admin/ 的“字体”中保存后会写入四个区域）
+# fonts:
+#   header: { fontA: "", fontB: "Inter" }
+#   cards: { fontA: "", fontB: "Inter" }
+#   global: { fontA: "", fontB: "Inter" }
+#   footer: { fontA: "", fontB: "Inter" }
