@@ -1,5 +1,7 @@
 /** 前台运行配置（由 scripts/build-runtime-config.mjs 在构建期写入 src/generated/site-config.json）。 */
 export interface SiteRuntimeConfig {
+  /** Docker 本地版：后台走 /api/local/，无需 GitHub 登录，全部图标公开且只允许本地直连 */
+  localMode: boolean;
   site: { title: string; description: string; favicon: string };
   copyright: { startYear: number | null; autoRange: boolean };
   footer: { websiteText: string; websiteUrl: string };

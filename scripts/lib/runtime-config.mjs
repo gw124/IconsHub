@@ -162,6 +162,8 @@ export function normaliseFooterLinks(config, iconData) {
 /** 汇总前台运行配置（写入 src/generated/site-config.json 并打进前端包）。 */
 export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, packageRepository = DEFAULT_REPO, categoryTitles = {}, categoryVisibility = {} } = {}) {
   const config = isPlainObject(rawConfig) ? rawConfig : {};
+  const localMode = ['1', 'true', 'yes', 'on'].includes(String(env.ICONSHUB_LOCAL_MODE || '').trim().toLowerCase());
+  const forceDisableCdn = ['1', 'true', 'yes', 'on'].includes(String(env.ICONSHUB_DISABLE_CDN || '').trim().toLowerCase());
   const site = isPlainObject(config.site) ? config.site : {};
   const footer = isPlainObject(config.footer) ? config.footer : {};
   const cdnConfig = isPlainObject(config.cdn) ? config.cdn : {};
@@ -178,6 +180,8 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
   try { favicon = validateFaviconUrl(site.favicon ?? ''); } catch { favicon = ''; }
 
   return {
+    /** Docker 本地版：无 GitHub OAuth，/admin/ 为本地图标管理，全部图标可见且只使用本站直连 */
+    localMode,
     site: {
       title: text(site.title) || 'Icons Hub',
       description: text(site.description),
@@ -190,9 +194,9 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     },
     footerLinks: normaliseFooterLinks(config, iconData),
     admin: {
-      visible: adminVisible,
-      oauthReady,
-      loginHref: oauthReady ? 'admin/?login=1' : 'admin/',
+      visible: localMode ? true : adminVisible,
+      oauthReady: localMode ? false : oauthReady,
+      loginHref: oauthReady && !localMode ? 'admin/?login=1' : 'admin/',
       // 管理员 GitHub 登录名（与 dist/admin/config.js 一样是公开白名单）；前台只用于校验已登录会话能否查看隐藏分类
       adminUsers,
       icons: {
@@ -204,7 +208,7 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     fonts: buildFontAssets(isPlainObject(config.fonts) ? config.fonts : undefined),
     cdn: (() => {
       // enabled:false = 只允许直连（Docker / 自建站点建议关闭）；不输出 CDN 基地址且默认线路强制 direct
-      const enabled = cdnConfig.enabled !== false;
+      const enabled = forceDisableCdn ? false : cdnConfig.enabled !== false;
       return {
         enabled,
         baseUrl: enabled ? resolveCdnBaseUrl(rawConfig, env, packageRepository) : '',
@@ -213,7 +217,7 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     })(),
     categoryTitles: normaliseCategoryTitles(categoryTitles),
     // 仅界面隐藏：列出 category-visibility.json 中标记 hidden 的真实分类文件夹名
-    hiddenCategories: normaliseHiddenCategories(categoryVisibility),
+    hiddenCategories: localMode ? [] : normaliseHiddenCategories(categoryVisibility),
   };
 }
 

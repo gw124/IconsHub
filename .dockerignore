@@ -10,10 +10,13 @@ npm-debug.log*
 .env
 .env.*
 
+# 本地 Docker 数据卷（运行期持久化目录，绝不打进镜像上下文）
+data
+iconshub-data
+
 # 构建期生成物由容器内 npm run build 重新产生
 src/generated
 admin/config.js
 
-# 与本镜像构建无关的文档/部署目录
-docker-compose.yml
+# 与本镜像构建无关的部署目录
 cloudflare-worker

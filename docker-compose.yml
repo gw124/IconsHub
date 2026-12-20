@@ -4,8 +4,14 @@ services:
     container_name: iconshub
     restart: unless-stopped
     ports:
-      # 左边是宿主机端口；Docker 容器内 Nginx 固定监听 8080（非 root）
+      # 左边是宿主机端口；容器内 Node 本地服务固定监听 8080
       - "${ICONSHUB_PORT:-8080}:8080"
+    environment:
+      # 可选：设置后，本地新增/删除图标接口需要请求头 x-iconshub-local-admin-token；留空则信任访问者（适合仅本机/受信内网）
+      ICONSHUB_LOCAL_ADMIN_TOKEN: ${ICONSHUB_LOCAL_ADMIN_TOKEN:-}
+    volumes:
+      # 本地目录：首次启动自动填入镜像内置的全部云端图标；此后新增/删除均持久化在此目录
+      - ${ICONSHUB_DATA_PATH:-./data}:/data
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m

@@ -107,7 +107,7 @@
         <section v-for="category in displayedCategories" :key="category" class="category" :aria-label="formatCategoryTitle(category)">
           <div class="category-head">
             <h2 class="category-title">{{ formatCategoryTitle(category) }}</h2>
-            <span v-if="hiddenCategoryNames.has(category)" class="category-private-badge" title="此分类已隐藏，仅登录管理员可见">仅登录可见</span>
+            <span v-if="!config.localMode && hiddenCategoryNames.has(category)" class="category-private-badge" title="此分类已隐藏，仅登录管理员可见">仅登录可见</span>
             <span class="category-count">{{ filtered[category].length }}</span>
             <span class="category-line" aria-hidden="true"></span>
           </div>
@@ -164,7 +164,7 @@
             <a href="admin/" class="footer-link footer-action" data-footer-auth="settings" title="打开 IconsHub 管理后台">
               <span class="footer-link-icon" aria-hidden="true" v-html="config.admin.icons.settings"></span><span>Settings</span>
             </a>
-            <button type="button" class="footer-link footer-action" data-footer-auth="logout" title="退出管理员登录" @click="exitAdmin">
+            <button v-if="!config.localMode" type="button" class="footer-link footer-action" data-footer-auth="logout" title="退出管理员登录" @click="exitAdmin">
               <span class="footer-link-icon" aria-hidden="true" v-html="config.admin.icons.logout"></span><span>Exit</span>
             </button>
           </template>
@@ -226,6 +226,8 @@ const adminLoggedIn = ref(false);
 /** 是否已通过 GitHub /user 验证为白名单管理员；仅验证通过且已登录时才显示隐藏分类 */
 const adminVerified = ref(false);
 const updateInfo = ref<CatalogUpdateInfo | null>(null);
+/** Docker 本地版动态分类标题（云端新增分类写入本地 /data，无需重建镜像）；Pages 版保持空并使用构建期标题 */
+const localCategoryTitles = ref<Record<string, string>>({});
 const toast = reactive<{ visible: boolean; message: string; type: 'success' | 'error' }>({ visible: false, message: '', type: 'success' });
 
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -343,6 +345,7 @@ function applyCatalogUpdate(): void {
   if (selectedCategory.value && !pending.data[selectedCategory.value]) selectedCategory.value = '';
   copiedKey.value = '';
   failedKeys.clear();
+  if (config.localMode) void refreshLocalCategoryTitles();
   showToast('图标列表已更新');
 }
 
@@ -378,11 +381,22 @@ const displayedCategories = computed(() => Object.keys(filtered.value));
 const currentIcons = computed(() => displayedCategories.value.reduce((sum, category) => sum + filtered.value[category].length, 0));
 
 const hasSecondLine = computed(() => config.footerLinks.length > 0 || config.admin.visible);
-const showLogin = computed(() => config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
-const showAdminTools = computed(() => config.admin.visible && config.admin.oauthReady && adminLoggedIn.value);
+// 本地 Docker 版无需 GitHub 登录：页脚直接显示 Settings 入口，由本地后台管理 /api/local/；GitHub Pages 保持原登录态逻辑
+const showLogin = computed(() => !config.localMode && config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
+const showAdminTools = computed(() => config.localMode || (config.admin.visible && config.admin.oauthReady && adminLoggedIn.value));
 
 function formatCategoryTitle(category: string): string {
-  return config.categoryTitles[category] || category;
+  return localCategoryTitles.value[category] || config.categoryTitles[category] || category;
+}
+
+async function refreshLocalCategoryTitles(): Promise<void> {
+  if (!config.localMode) return;
+  try {
+    const response = await fetch(new URL('api/local/runtime', document.baseURI).href, { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data && data.categoryTitles && typeof data.categoryTitles === 'object' && !Array.isArray(data.categoryTitles)) localCategoryTitles.value = data.categoryTitles;
+  } catch { /* 本地服务暂时不可用时保留构建期标题 */ }
 }
 
 function cardKey(category: string, item: IconItem): string {
@@ -524,6 +538,7 @@ onMounted(() => {
   updateCheckTimer = setInterval(() => { void checkCatalogUpdate(); }, UPDATE_CHECK_INTERVAL);
   onScroll();
   syncAdminAuth();
+  if (config.localMode) void refreshLocalCategoryTitles();
   void loadIcons();
 });
 

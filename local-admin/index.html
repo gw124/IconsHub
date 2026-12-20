@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#132a45">
+  <title>IconsHub Local · 本地图标管理</title>
+  <link rel="stylesheet" href="./local-admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity=".55"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity=".55"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
+      <div><strong>IconsHub <span class="local-tag">Docker 本地版</span></strong><small>本地图标管理 · 无需 GitHub 登录 · 仅使用本站直连</small></div>
+    </div>
+    <a class="home-link" href="../">返回图标库 ↗</a>
+  </header>
+
+  <main class="page">
+    <div id="notice" class="notice">所有图标保存在本地数据目录 <code>/data/icons</code>；镜像自带云端图标种子，首次启动复制到本地卷，此后新增、删除和访问都只发生在本地，不调用 GitHub 或 CDN。</div>
+    <section class="stats">
+      <div class="stat"><span class="dot blue"></span><div><small>本地图标</small><strong id="stat-icons">—</strong></div></div>
+      <div class="stat"><span class="dot teal"></span><div><small>本地分类</small><strong id="stat-categories">—</strong></div></div>
+      <div class="stat"><span class="dot amber"></span><div><small>复制线路</small><strong>仅本地直连</strong></div></div>
+    </section>
+
+    <section id="token-panel" class="card token-panel" hidden>
+      <label for="admin-token"><strong>本地管理令牌</strong></label>
+      <input id="admin-token" type="password" autocomplete="off" placeholder="输入部署时设置的 ICONSHUB_LOCAL_ADMIN_TOKEN">
+      <button id="save-token" type="button" class="btn btn-secondary">使用此令牌</button>
+    </section>
+
+    <div class="layout">
+      <section class="card upload-card">
+        <div class="card-head"><div><span class="eyebrow">NEW ICONS</span><h1>新增本地图标</h1></div><span class="chip">单批最多 20 个</span></div>
+        <p class="muted">支持 PNG / JPG / JPEG / SVG / WebP / ICO，单个 ≤ 20MB，单批合计 ≤ 100MB；同名自动追加 <code>-2</code>、<code>-3</code>，不覆盖已有图标。</p>
+        <div class="field">
+          <label for="category-select">上传到分类</label>
+          <select id="category-select"></select>
+        </div>
+        <div id="new-category-fields" class="new-category-grid" hidden>
+          <div class="field"><label for="new-category-title">新分类名称（显示标题）</label><input id="new-category-title" type="text" maxlength="120" placeholder="例如：Media Server - 媒体服务" autocomplete="off"></div>
+          <div class="field"><label for="new-category-name">本地文件夹名 / 链接路径 <span id="folder-mode" class="mode-badge">自动提取</span></label><input id="new-category-name" type="text" maxlength="80" placeholder="例如：Media Server" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <small class="muted wide">显示标题可独立设置；本地实际目录为 <code>/data/icons/&lt;文件夹名&gt;/</code>。标题输入“名称 - 说明”时自动取前面的名称作为文件夹名，也可手动修改。</small>
+        </div>
+        <label id="drop-zone" class="drop-zone" for="file-input">
+          <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
+          <span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
+          <strong>点击选择图标，或把图标文件拖到这里</strong>
+          <small>文件只写入当前 Docker 的本地数据卷，不会提交到云端仓库。</small>
+        </label>
+        <ul id="queue" class="queue"></ul>
+        <div class="actions"><button id="upload-btn" type="button" class="btn btn-primary" disabled>保存到本地</button><span id="progress" class="progress" role="status" aria-live="polite"></span></div>
+      </section>
+
+      <section class="card library-card">
+        <div class="card-head"><div><span class="eyebrow">LOCAL LIBRARY</span><h2>本地图标库</h2></div><button id="refresh-btn" type="button" class="btn btn-secondary btn-small">刷新</button></div>
+        <p class="muted">以下文件来自容器本地目录；删除只影响本地副本，不会删除云端仓库或镜像内置种子。</p>
+        <div id="library" class="library"><p class="empty">正在读取本地图标…</p></div>
+      </section>
+    </div>
+  </main>
+  <input id="dir-picker" type="file" webkitdirectory multiple hidden aria-hidden="true">
+  <script type="module" src="./local-admin.mjs"></script>
+</body>
+</html>

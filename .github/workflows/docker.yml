@@ -92,6 +92,7 @@ jobs:
           docker run --detach --name iconshub-smoke \
             --read-only \
             --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --tmpfs /data:rw,nosuid,size=256m \
             --security-opt no-new-privileges:true \
             --publish 18080:8080 \
             "$IMAGE"
@@ -113,10 +114,24 @@ jobs:
           # db.json 可读取、非空分类，且使用 no-cache 与安全头
           curl -fsS "$BASE/db.json" -o /tmp/iconshub-docker-db.json
           node -e "const db=JSON.parse(require('fs').readFileSync('/tmp/iconshub-docker-db.json','utf8')); if (!db || Object.keys(db).length === 0) process.exit(1); console.log('categories:', Object.keys(db).length, 'icons:', Object.values(db).flat().length);"
-          curl -fsSI "$BASE/db.json" | tr -d '\r' | grep -qi '^cache-control: no-cache'
+          curl -fsSI "$BASE/db.json" | tr -d '\r' | grep -qi '^cache-control: no-store'
           curl -fsSI "$BASE/service-worker.js" | tr -d '\r' | grep -qi '^cache-control: no-cache'
           curl -fsSI "$BASE/favicon.ico" | tr -d '\r' | grep -qi '^x-content-type-options: nosniff'
-          echo "✅ read-only container smoke test passed"
+          test "$(curl -fsS "$BASE/admin/" | grep -c 'IconsHub Local')" -ge 1
+
+          # 本地版：通过 /api/local 新增一张图标 -> 写入 /data/icons、标题登记到本地卷、db 与直连图片立即可用
+          curl -fsS -X POST "$BASE/api/local/icons" -H 'Content-Type: application/json' \
+            --data '{"category":"Local Smoke","title":"Local Smoke - Test","files":[{"name":"smoke.png","data":"iVBORw0KGgo="}]}' \
+            -o /tmp/iconshub-local-upload.json
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/iconshub-local-upload.json','utf8')); if(!r.ok||r.category!=='Local Smoke'||r.title!=='Local Smoke - Test'||r.added[0]!=='smoke.png') process.exit(1); console.log('local upload:', r.added.join(', '));"
+          docker exec iconshub-smoke test -f '/data/icons/Local Smoke/smoke.png'
+          curl -fsS "$BASE/db.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const db=JSON.parse(s);if(!db['Local Smoke']||db['Local Smoke'][0].name!=='smoke')process.exit(1);console.log('catalog after local upload:',Object.keys(db).length,'categories,',Object.values(db).flat().length,'icons');});"
+          test "$(curl -fsS -o /dev/null -w '%{http_code}' "$BASE/icon/Local%20Smoke/smoke.png")" = "200"
+          # 删除只影响本地数据卷
+          curl -fsS -X DELETE "$BASE/api/local/icons" -H 'Content-Type: application/json' --data '{"paths":["Local Smoke/smoke.png"]}' -o /tmp/iconshub-local-delete.json
+          docker exec iconshub-smoke test ! -e '/data/icons/Local Smoke/smoke.png'
+          curl -fsS "$BASE/db.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if('Local Smoke' in JSON.parse(s))process.exit(1);});"
+          echo "✅ local Docker smoke test passed (bundled seeds + local upload/delete)"
 
       - name: Dump container logs on failure
         if: failure()

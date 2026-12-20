@@ -37,27 +37,34 @@ npm test
 | `npm run config:validate` | 校验 `config.yml` / 分类标题 / 分类隐藏名单 / 页脚图标库 |
 | `npm test` | 运行 `node:test` 单元测试（无需浏览器） |
 
-## Docker 部署
+## Docker 部署（本地版）
 
-每次推送 `main`（包括后台上传图标、分类或设置产生的提交），`Publish Docker Image` 工作流都会重新构建并推送多架构镜像；推送 `v*` 标签时额外发布语义化版本标签。镜像为多阶段构建：Node 22 中执行配置校验、单元测试与生产构建，运行镜像仅含非 root 的 Nginx 和 `dist/` 静态文件（无需 Node 运行时）。
+每次推送 `main`（包括 Pages 后台上传图标、分类或设置产生的提交），`Publish Docker Image` 工作流都会重新构建并推送多架构镜像；推送 `v*` 标签时额外发布语义化版本标签。Docker 镜像是**独立本地版**：自带全部云端基础图标，运行时只读取本地数据卷和本地服务，不调用 GitHub API 或 jsDelivr 获取图标，也不需要 GitHub 登录。
 
 ```bash
-# 直接拉取运行（容器内监听 8080，默认映射到宿主机 8080）
-docker run -d --name iconshub --restart unless-stopped -p 8080:8080 ghcr.io/gw124/iconshub:latest
+# 直接拉取运行：把宿主机当前目录的 iconshub-data 作为本地图标目录
+docker run -d --name iconshub --restart unless-stopped \
+  -p 8080:8080 \
+  -v "$(pwd)/iconshub-data:/data" \
+  ghcr.io/gw124/iconshub:latest
 
-# 或使用仓库内的 Compose（默认只读根文件系统、非 root、带健康检查）
+# 或使用仓库内的 docker-compose.yml（默认挂载 ./data:/data）
 docker compose up -d
-docker compose pull && docker compose up -d   # 后续更新镜像
+docker compose pull && docker compose up -d   # 镜像更新后重启，本地数据保留
 
-# 自定义宿主机端口
-ICONSHUB_PORT=18080 docker compose up -d
+# 自定义宿主机端口 / 本地目录 / 可选管理令牌
+ICONSHUB_PORT=18080 ICONSHUB_DATA_PATH=/volume1/docker/iconshub/data docker compose up -d
+ICONSHUB_LOCAL_ADMIN_TOKEN=change-me docker compose up -d
 ```
 
-- 镜像地址：`ghcr.io/gw124/iconshub`，支持 `linux/amd64` / `linux/arm64`。Docker / 自建域名建议在后台关闭 CDN，只复制当前站点直连地址；后台开关和 `cdn.enabled: false` 同时适用于 Pages 与容器镜像。
-- 标签：`main` 分支提交发布 `latest`、`main`、`sha-<短提交>`；`git tag v1.2.3 && git push origin v1.2.3` 额外发布 `v1.2.3`、`1.2.3`、`1.2` 与对应 `sha-` 标签。工作流也可在 Actions 页面手动触发。
-- 健康检查：`GET /healthz` 返回 `200 ok`；`db.json` 与 `service-worker.js` 不缓存，带指纹的 JS/CSS 与图标按静态缓存策略提供，缺失图片返回 404 而不是回退到首页。镜像推送后工作流会按 Compose 相同的只读根文件系统、非 root、`no-new-privileges` 参数实际启动 amd64 容器，自动验证健康检查、首页、后台入口、`db.json`、缓存响应头与缺失图片 404。
-- 镜像构建参数：`ICONSHUB_ADMIN_CLIENT_ID`、`ICONSHUB_ADMIN_WORKER_URL`、`ICONSHUB_ADMIN_REDIRECT_URI`、`ICONSHUB_ADMIN_USERS`、`ICONSHUB_CONTENT_BRANCH`、`GITHUB_REPOSITORY`。工作流自动读取仓库 Actions Variables 并将后台 OAuth 公开配置烘焙进镜像；Fork 或自建域名时设置自己的 Variables 后打标签即可。本仓库发布的工作流固定绑定生产配置，直接用于 `icons.gw124.com`；若从 `localhost` 或其它域名访问后台 OAuth，需要用自己的回调地址重新构建镜像。
-- 容器仅提供静态页面与图标链接，账号登录仍在浏览器通过 GitHub OAuth 完成；镜像不保存 Token、Client Secret 或外部数据库，也不包含原始大图。CI 发布权限仅使用临时 `GITHUB_TOKEN`（`contents: read`、`packages: write`），不依赖仓库 Secrets。
+- **内置云端图标种子**：镜像构建时把仓库 `public/icon/` 的全部图标（含仅登录可见分类里的图标）和 `category-titles.json` 打进 `/app/seed`。容器第一次启动会把它们复制到本地数据目录 `/data/icons` 与 `/data/category-titles.json`，随后首页统计、搜索、分类筛选、图标预览和复制出的直连地址全部来自本地 `/data`，默认如 `http://NAS_IP:8080/icon/Common/115.png`。初始约 189 个图标、5 个分类（以镜像构建时的云端仓库为准）。
+- **本地新增/删除图标**：访问 `http://NAS_IP:8080/admin/`（或首页页脚 `Settings`）打开「IconsHub Local」本地后台，无需 GitHub 登录。可多选/拖拽上传 PNG / JPG / JPEG / SVG / WebP / ICO（单个 ≤ 20MB、单批最多 20 个且合计 ≤ 100MB），选择已有分类或新建分类（显示标题与本地文件夹名可独立设置），同名自动追加 `-2`、`-3`；也可删除本地图标。文件直接写入 `/data/icons/<分类>/<文件>`，新分类标题写入 `/data/category-titles.json`，`/db.json` 与 `/icon/*` 立即反映变化，已有首页会通过更新提醒提示点击刷新。删除只影响本地卷，不会改云端仓库。
+- **数据持久化与升级**：`/data` 是数据卷，重建/升级容器不会丢失本地新增的图标、标题或已删除状态。每次新镜像启动会对比内置种子清单：只增量复制新版本新增的云端基础图标，不覆盖本地已有文件、不复活用户删过的种子。若想彻底重置为镜像默认种子，停止容器后删除宿主机数据目录（Compose 默认 `./data`）再启动。
+- **只允许本地直连**：Docker 构建固定启用 `ICONSHUB_LOCAL_MODE=true` 与 `ICONSHUB_DISABLE_CDN=true`，运行配置为 `localMode:true`、`cdn.enabled:false`、`cdn.baseUrl:''`，首页只显示「仅直连」，不存在 CDN 切换；Docker 本地版的设置独立于 Pages，云端 `config.yml` 的 CDN 开关只影响 Pages 前台。图片、JS/CSS、`db.json` 均由容器内 Node 本地服务提供（Google Fonts 等在线字体仍由浏览器按 `config.yml` 加载）。
+- **本地管理令牌（可选）**：默认信任能访问后台的本地网络用户。设置 `ICONSHUB_LOCAL_ADMIN_TOKEN` 后，`POST/DELETE /api/local/icons` 需要请求头 `x-iconshub-local-admin-token`；本地后台会显示令牌输入框（仅保存在当前标签页 `sessionStorage`）。建议把管理端口只开给可信局域网或反向代理加认证。
+- **镜像与发布**：`ghcr.io/gw124/iconshub` 支持 `linux/amd64` 与 `linux/arm64`。`main` 分支发布 `latest`、`main`、`sha-<短提交>`；`git tag v1.2.3 && git push origin v1.2.3` 额外发布 `v1.2.3`、`1.2.3`、`1.2` 与 `sha-` 标签，也可在 Actions 手动触发。CI 仅使用临时 `GITHUB_TOKEN`（`contents: read`、`packages: write`），镜像不包含任何 GitHub Token / OAuth Secret。
+- **构建与运行时**：多阶段构建在 Node 22 中执行配置校验、单元测试和生产构建；运行镜像基于 `node:22-alpine`，只包含静态产物、`server/local-server.mjs`、本地管理页与内置种子。入口脚本先修正 `/data` 归属再降权为 `node` 用户；Compose 使用只读根文件系统、`/tmp` tmpfs、独立 `/data` 数据卷与 `no-new-privileges`。Node 服务实时扫描本地图标目录，提供 `/db.json`、`/icon/*`、`/api/local/*`、`/admin/`、SPA 静态资源、gzip 与安全响应头。
+- **自动验收**：推送工作流后用 Compose 等价的只读参数实际启动 amd64 镜像，验证 `/healthz`、首页、本地后台、`favicon.ico`、`db.json`、缓存/安全头、缺失图片 404；随后调用本地 API 新增一张测试图标，确认文件写入 `/data/icons`、标题登记、`db.json` 和直连图片立即可用，再删除并确认只影响本地卷。
 
 ## 配置：`config.yml`
 
@@ -95,7 +102,7 @@ cdn:
 
 - **CDN 自动地址**：`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon`。仓库坐标优先取 `ICONSHUB_ADMIN_REPO`、其次 `GITHUB_REPOSITORY`、再其次 `package.json` 的 `repository`，最后回退 `gw124/IconsHub`。Fork 后无需改代码。
 - **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
-- **关闭 CDN（只允许直连）**：后台 **站点设置 → 图标复制线路** 的「启用 CDN 线路」开关可关闭 CDN（也可在 `config.yml` 写 `cdn.enabled: false`）。关闭后运行配置为 `cdn.enabled: false`、`cdn.baseUrl: ''`、`cdn.defaultMode: direct`：首页用静态「仅直连」标记替代直连/CDN 切换，忽略本地保存的 CDN 偏好，点击任何图标只生成并复制当前站点的直连地址；重新启用后恢复默认线路与已保留的 CDN 基地址。该开关写入共享的 `config.yml`，GitHub Pages 与 Docker 镜像使用同一套后台选项，保存后由工作流重新构建两者。
+- **关闭 CDN（只允许直连）**：后台 **站点设置 → 图标复制线路** 的「启用 CDN 线路」开关可关闭 CDN（也可在 `config.yml` 写 `cdn.enabled: false`）。关闭后运行配置为 `cdn.enabled: false`、`cdn.baseUrl: ''`、`cdn.defaultMode: direct`：首页用静态「仅直连」标记替代直连/CDN 切换，忽略本地保存的 CDN 偏好，点击任何图标只生成并复制当前站点的直连地址；关闭时默认线路归一为直连并保留已填的 CDN 基地址；重新启用后选项恢复可编辑，可再选择默认 CDN 或直连。该开关写入 `config.yml`，用于 GitHub Pages 版（及手工构建的普通静态站）；Docker 本地版固定关闭 CDN，使用自己的本地后台，不受这里的设置影响。
 - **网页标签图标（favicon）**：`site.favicon` 可填 `https://` 图片直链（ICO / PNG / SVG 等）、协议相对 `//cdn.example.com/icon.png`（保存时规范化为 https），或 `./`、`/` 开头的站内路径；留空删除该字段并恢复站点自带 `favicon.ico`。后台保存时拒绝 `javascript:` / `data:` 等协议、账号密码、引号/尖括号/空格/反斜杠与越级 `..`；前台启动时更新 `<link rel="icon">`，相对路径基于当前站点地址解析。
 - **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
 - `public/` 不放 `config.yml` / `category-titles.json` 的副本，根目录文件是唯一配置源，构建时统一注入运行配置。
@@ -165,7 +172,9 @@ public/icon/
 │   └── vendor/js-yaml.mjs         # 浏览器端 YAML 解析/序列化（MIT，仅 vendor 此文件）
 ├── assets/icons/footer-icons.json # 与 Gallery 同源的 224 个页脚图标（CC BY 4.0，来源见同目录 README）
 ├── cloudflare-worker/iconshub-oauth/ # GitHub OAuth Worker + 部署说明
-├── Dockerfile / docker-compose.yml / docker/nginx.conf # 多阶段镜像、只读非 root 容器与 Nginx 站点配置
+├── Dockerfile / docker-compose.yml / docker/entrypoint.sh # Docker 本地版：镜像、数据卷、降权入口
+├── server/local-server.mjs        # Docker 本地运行时：静态服务 + 本地图标扫描/上传/删除 API
+├── local-admin/                   # Docker 专用的本地图标管理页（无需 GitHub 登录）
 ├── .github/workflows/             # build.yml（校验/Pages）+ docker.yml（GHCR 多架构发布）
 ├── public/                        # index.html、service-worker.js、db.json、icon/ 等静态资源
 ├── scripts/
@@ -180,7 +189,7 @@ public/icon/
 │   ├── utils/                     # iconUrl.ts / copyright.ts / clipboard.ts / fonts.ts / favicon.ts / catalogUpdate.ts
 │   ├── styles/                    # base.css + footer.css（页脚样式照搬 Gallery）
 │   └── types.ts / siteConfig.ts / main.ts
-├── tests/                         # node:test：后台库（图标上传/删除、favicon、分类新增/排序/隐藏）、运行配置、优化器（51 项）
+├── tests/                         # node:test：后台库、运行配置、优化器、Docker 本地服务持久化/上传/删除
 ├── config.yml / category-titles.json / category-visibility.json / package.json / vue.config.js
 ```
 

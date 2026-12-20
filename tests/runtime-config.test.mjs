@@ -93,6 +93,19 @@ test('CDN 基地址：显式配置优先；空白或非法手工值回退为当�
   assert.deepEqual(resolveRepository({ GITHUB_REPOSITORY: 'not a repo' }, 'https://github.com/bob/Icons.git'), { owner: 'bob', repo: 'Icons' });
 });
 
+test('Docker 本地模式：环境变量强制只直连、隐藏全不生效、运行时标记 localMode；Pages 不受影响', () => {
+  const local = buildSiteRuntimeConfig({ ...repoConfig, cdn: { ...repoConfig.cdn, defaultMode: 'cdn', enabled: true } }, { env: { ICONSHUB_LOCAL_MODE: 'true', ICONSHUB_DISABLE_CDN: 'true' }, iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets'] } });
+  assert.equal(local.localMode, true);
+  assert.equal(local.admin.visible, true); assert.equal(local.admin.oauthReady, false); assert.equal(local.admin.loginHref, 'admin/');
+  assert.deepEqual(local.cdn, { enabled: false, baseUrl: '', defaultMode: 'direct' });
+  assert.deepEqual(local.hiddenCategories, []);
+  assert.equal(local.categoryTitles['Personal Assets'], 'Personal Assets - 个人素材');
+  const pages = buildSiteRuntimeConfig(repoConfig, { env: {}, iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets'] } });
+  assert.equal(pages.localMode, false);
+  assert.equal(pages.cdn.enabled, true);
+  assert.deepEqual(pages.hiddenCategories, ['Personal Assets']);
+});
+
 test('关闭 CDN：运行配置只允许直连，强制 defaultMode=direct 且不输出 CDN 基地址；重新启用恢复原设置', () => {
   const withCdn = { ...repoConfig, cdn: { ...repoConfig.cdn, defaultMode: 'cdn', baseUrl: 'https://cdn.example.com/icons' } };
   const disabledConfig = { ...withCdn, cdn: { ...withCdn.cdn, enabled: false } };
