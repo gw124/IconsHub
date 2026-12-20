@@ -825,6 +825,18 @@
       "course": ""
     },
     {
+      "name": "Symedia_Bot",
+      "type": "png",
+      "ext": ".png",
+      "course": ""
+    },
+    {
+      "name": "Symedia_Bot_A",
+      "type": "png",
+      "ext": ".png",
+      "course": ""
+    },
+    {
       "name": "Symedia_C",
       "type": "png",
       "ext": ".png",
