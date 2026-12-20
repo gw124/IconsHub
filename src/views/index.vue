@@ -821,10 +821,11 @@ onBeforeUnmount(() => {
 
 .category-title {
   font-family: var(--font-cards);
-  font-size: 15px;
+  /* 与放大后的 80px 图标形成清晰层级：桌面 18px / 窄屏 17px（原 15px / 14.5px 偏小） */
+  font-size: 18px;
   font-weight: 650;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
@@ -832,14 +833,14 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 22px;
+  min-width: 28px;
+  height: 24px;
   padding: 0 8px;
   border-radius: 999px;
   background: #f1f1f3;
   color: var(--ink-3);
   font-family: var(--font-global);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1326,7 +1327,7 @@ onBeforeUnmount(() => {
   }
 
   .category-title {
-    font-size: 14.5px;
+    font-size: 17px;
   }
 }
 
