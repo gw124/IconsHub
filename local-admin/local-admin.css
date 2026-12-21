@@ -98,3 +98,18 @@ input[type=text]:focus,input[type=password]:focus,select:focus { border-color:#7
 .queue-category-select:focus-visible { outline:2px solid #3b82f6; outline-offset:1px; }
 .queue-category-select:disabled { opacity:.55; cursor:not-allowed; }
 .queue-category-select.pending { border-color:#f0c36b; background:#fff4dc; color:#8a5300; }
+
+/* 本地分类管理：在图标库上方独立创建空分类，上传区不再提供新建分类 */
+.category-create-panel { display:flex; flex-direction:column; gap:.5rem; margin:0 0 .8rem; padding:.72rem .78rem; border:1px solid #d9e6f4; border-radius:13px; background:#f8fbff; }
+.category-create-panel > div:first-child { display:flex; flex-direction:column; gap:.12rem; }
+.category-create-panel strong { color:#213b57; font-size:.86rem; }
+.category-create-panel small { color:var(--muted); font-size:.76rem; line-height:1.5; }
+.category-create-grid { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr) auto; gap:.42rem; align-items:center; }
+.category-create-grid input { padding:.46rem .58rem; font-size:.79rem; border-radius:9px; }
+.category-create-grid .btn { padding:.48rem .7rem; font-size:.79rem; white-space:nowrap; }
+.category-create-progress { min-height:1.05em; font-size:.76rem; color:#365d84; overflow-wrap:anywhere; }
+.category-create-progress:empty { display:none; }
+.category-create-progress.ok { color:var(--ok); }
+.category-create-progress.error { color:var(--red); }
+@media (max-width:1100px) { .category-create-grid { grid-template-columns:1fr 1fr; } .category-create-grid .btn { grid-column:1/-1; justify-self:start; } }
+@media (max-width:520px) { .category-create-grid { grid-template-columns:1fr; } }

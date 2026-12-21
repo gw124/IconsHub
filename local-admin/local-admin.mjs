@@ -8,16 +8,6 @@ function formatBytes(bytes) { if (bytes < 1024) return `${bytes} B`; if (bytes <
 function deriveFolder(title) { const text = String(title || '').normalize('NFC').trim(); if (!text) return ''; const m = text.match(/^(.+?)\s+[-–—]\s+/u); return (m ? m[1] : text).trim(); }
 function setProgress(message, kind = '') { const el = $('progress'); el.textContent = message; el.className = `progress${kind ? ` ${kind}` : ''}`; }
 function fileKind(name) { const m = /\.([a-z0-9]+)$/i.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
-/** 预览当前队列将要保存到的本地分类显示标题（新分类名称输入时实时更新）。 */
-function sanitizeLocalCategory(input) { let name = String(input || '').normalize('NFC').trim(); name = name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, ''); if (!name || name.startsWith('.') || Array.from(name).length > 80) return ''; return name; }
-function queueCategoryLabel() {
-  const selected = $('category-select').value;
-  if (selected !== '__new__') { const found = state.categories.find((c) => c.name === selected); return found ? found.title || found.name : selected; }
-  const title = $('new-category-title').value.trim(); const raw = $('new-category-name').value.trim() || deriveFolder(title);
-  const safe = sanitizeLocalCategory(raw); if (!safe) return '';
-  const existing = state.categories.find((c) => c.name.toLowerCase() === safe.toLowerCase());
-  return existing ? (existing.title || existing.name) : (title || safe);
-}
 function isSupported(name) { return ['png', 'jpg', 'jpeg', 'svg', 'webp', 'ico'].includes(fileKind(name)); }
 function apiHeaders(json = false) { const h = {}; if (json) h['Content-Type'] = 'application/json'; if (state.token) h['x-iconshub-local-admin-token'] = state.token; return h; }
 
@@ -28,21 +18,17 @@ async function api(path, options = {}) {
   return data;
 }
 
-function syncFolderMode() { const badge = $('folder-mode'); badge.textContent = state.folderTouched ? '手动指定' : '自动提取'; badge.classList.toggle('manual', state.folderTouched); }
-function syncCategoryFields() { $('new-category-fields').hidden = $('category-select').value !== '__new__'; }
 function setBusy(busy) { state.busy = busy; $('upload-btn').disabled = busy || state.queue.length === 0; $('refresh-btn').disabled = busy; $('category-select').disabled = busy; document.querySelectorAll('.file-delete').forEach((b) => { b.disabled = busy; }); }
 
 function renderSelect(preferred) {
   const select = $('category-select'); const previous = preferred || select.value; select.textContent = '';
   for (const c of state.categories) { const option = document.createElement('option'); option.value = c.name; option.textContent = `${c.title}（${c.count}）`; select.appendChild(option); }
-  const custom = document.createElement('option'); custom.value = '__new__'; custom.textContent = '＋ 新建本地分类…'; select.appendChild(custom);
   if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
-  syncCategoryFields();
+  else if (state.categories.length) select.value = state.categories[0].name;
 }
 
 function renderQueue() {
   const list = $('queue'); list.textContent = '';
-  const newCategoryLabel = queueCategoryLabel();
   state.queue.forEach((entry, index) => {
     const file = entry.file;
     const row = document.createElement('li'); row.className = 'queue-item';
@@ -54,16 +40,15 @@ function renderQueue() {
     line.append(name, size); main.appendChild(line);
     const destination = document.createElement('div'); destination.className = 'queue-category';
     const label = document.createElement('span'); label.className = 'queue-category-label'; label.textContent = '上传分类：';
-    const select = document.createElement('select'); select.className = `queue-category-select${entry.category === '__new__' && !newCategoryLabel ? ' pending' : ''}`; select.setAttribute('aria-label', `${file.name} 的上传分类`); select.disabled = state.busy;
+    const select = document.createElement('select'); select.className = 'queue-category-select'; select.setAttribute('aria-label', `${file.name} 的上传分类`); select.disabled = state.busy;
     for (const c of state.categories) { const option = document.createElement('option'); option.value = c.name; option.textContent = c.title || c.name; select.appendChild(option); }
-    const custom = document.createElement('option'); custom.value = '__new__'; custom.textContent = newCategoryLabel ? `＋ 新建分类：${newCategoryLabel}` : '＋ 新建分类（使用上方填写）'; select.appendChild(custom);
-    if (![...select.options].some((option) => option.value === entry.category)) entry.category = state.categories[0]?.name || '__new__';
+    if (![...select.options].some((option) => option.value === entry.category)) entry.category = state.categories[0]?.name || '';
     select.value = entry.category;
-    select.title = entry.category === '__new__' && !newCategoryLabel ? '请在上方填写有效的新分类名称/文件夹名' : `上传到：${select.options[select.selectedIndex].textContent}`;
+    select.title = `上传到：${select.options[select.selectedIndex]?.textContent || ''}`;
     select.addEventListener('change', () => {
+      // 只修改当前行；上方下拉框与其它已入队文件保持不变
       entry.category = select.value;
-      if (entry.category === '__new__' && $('category-select').value !== '__new__') { $('category-select').value = '__new__'; syncCategoryFields(); }
-      renderQueue();
+      select.title = `上传到：${select.options[select.selectedIndex].textContent}`;
     });
     destination.append(label, select); main.appendChild(destination);
     const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '✕'; remove.title = '移出上传队列'; remove.setAttribute('aria-label', `移除 ${file.name}`); remove.disabled = state.busy; remove.addEventListener('click', () => { state.queue.splice(index, 1); renderQueue(); setProgress(state.queue.length ? `待上传 ${state.queue.length} 个图标` : ''); });
@@ -86,13 +71,15 @@ function renderQueue() {
 
 function addFiles(fileList) {
   if (state.busy) return;
+  const defaultCategory = $('category-select').value;
+  if (!defaultCategory) { setProgress('请先在右侧「新增本地分类」创建分类，再添加图标文件。', 'error'); return; }
   const problems = [];
   for (const file of Array.from(fileList || [])) {
     if (state.queue.length >= MAX_FILES) { problems.push(`单批最多 ${MAX_FILES} 个文件，已忽略 ${file.name}`); continue; }
     if (!isSupported(file.name)) { problems.push(`不支持的图标格式：${file.name}`); continue; }
     if (!file.size || file.size > MAX_FILE_BYTES) { problems.push(`${file.name} 大小无效或超过 ${formatBytes(MAX_FILE_BYTES)}`); continue; }
     if (state.queue.reduce((sum, item) => sum + item.file.size, 0) + file.size > MAX_TOTAL_BYTES) { problems.push(`本批总大小不能超过 ${formatBytes(MAX_TOTAL_BYTES)}，已忽略 ${file.name}`); continue; }
-    state.queue.push({ file, category: $('category-select').value || '__new__' });
+    state.queue.push({ file, category: defaultCategory });
   }
   if (state.queue.length) state.lastUploaded = null;
   renderQueue();
@@ -138,24 +125,15 @@ async function upload() {
   if (state.busy || !state.queue.length) return;
   setProgress(''); setBusy(true);
   try {
-    let newCategory = null;
-    if (state.queue.some((item) => item.category === '__new__')) {
-      const titleValue = $('new-category-title').value.trim();
-      const folderValue = sanitizeLocalCategory($('new-category-name').value.trim() || deriveFolder(titleValue));
-      if (!folderValue) throw new Error('请填写有效的新分类名称或文件夹名');
-      const existing = state.categories.find((c) => c.name.toLowerCase() === folderValue.toLowerCase());
-      newCategory = existing ? { category: existing.name, title: existing.title || existing.name } : { category: folderValue, title: titleValue || folderValue };
-    }
     const payload = { files: [] };
     for (let i = 0; i < state.queue.length; i++) {
       const entry = state.queue[i]; const file = entry.file; setProgress(`读取本地文件 ${i + 1}/${state.queue.length}：${file.name}`);
-      const target = entry.category === '__new__' ? newCategory : { category: entry.category };
-      payload.files.push({ name: file.name, data: await readBase64(file), category: target.category, title: entry.category === '__new__' ? newCategory.title : '' });
+      payload.files.push({ name: file.name, data: await readBase64(file), category: entry.category });
     }
     setProgress(`正在写入本地目录（${payload.files.length} 个文件）…`);
     const result = await api('/api/local/icons', { method: 'POST', headers: apiHeaders(true), body: JSON.stringify(payload) });
     const uploadedTotal = result.categories.reduce((sum, group) => sum + group.added.length, 0);
-    state.queue = []; $('file-input').value = ''; state.lastUploaded = { count: uploadedTotal, categories: result.categories.map((group) => ({ title: group.title, count: group.added.length })) }; renderQueue(); $('new-category-title').value = ''; $('new-category-name').value = ''; state.folderTouched = false; syncFolderMode();
+    state.queue = []; $('file-input').value = ''; state.lastUploaded = { count: uploadedTotal, categories: result.categories.map((group) => ({ title: group.title, count: group.added.length })) }; renderQueue();
     await loadState(result.category);
     setProgress(result.categories.length === 1 ? `✅ 已保存 ${uploadedTotal} 个图标到本地分类“${result.title}”，首页会在下次检查更新时提示刷新。` : `✅ 已保存 ${uploadedTotal} 个图标到 ${result.categories.length} 个本地分类，首页会在下次检查更新时提示刷新。`, 'ok');
   } catch (error) { setProgress(error.message, 'error'); }
@@ -173,9 +151,6 @@ async function deleteFile(relativePath) {
   finally { setBusy(false); }
 }
 
-$('category-select').addEventListener('change', () => { const value = $('category-select').value; state.queue.forEach((item) => { item.category = value; }); syncCategoryFields(); if (state.queue.length) renderQueue(); });
-$('new-category-title').addEventListener('input', () => { if (!state.folderTouched) $('new-category-name').value = deriveFolder($('new-category-title').value); if (state.queue.length) renderQueue(); });
-$('new-category-name').addEventListener('input', () => { state.folderTouched = true; syncFolderMode(); if (state.queue.length) renderQueue(); });
 $('file-input').addEventListener('change', (event) => { addFiles(event.target.files); event.target.value = ''; });
 const zone = $('drop-zone');
 for (const name of ['dragenter', 'dragover']) zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.add('dragging'); });
@@ -185,4 +160,21 @@ $('upload-btn').addEventListener('click', upload);
 $('refresh-btn').addEventListener('click', () => { if (!state.busy) loadState(); });
 $('save-token').addEventListener('click', () => { state.token = $('admin-token').value.trim(); sessionStorage.setItem('iconshub_local_admin_token', state.token); setProgress(state.token ? '已在当前标签页保存本地管理令牌。' : '已清空令牌。'); });
 $('admin-token').value = state.token;
-syncFolderMode(); renderQueue(); loadState();
+// 分类管理：独立创建空本地分类（不参与上传队列）。显示标题输入时若未手动改过文件夹名，则自动提取“ - ”前的部分。
+$('local-category-title').addEventListener('input', () => { if (!state.folderTouched) $('local-category-folder').value = deriveFolder($('local-category-title').value); });
+$('local-category-folder').addEventListener('input', () => { state.folderTouched = true; });
+async function createLocalCategory() {
+  if (state.busy) return; const progress = $('category-create-progress'); progress.textContent = ''; progress.className = 'category-create-progress';
+  try {
+    const title = $('local-category-title').value.trim(); const name = $('local-category-folder').value.trim() || deriveFolder(title);
+    if (!name) throw new Error('请填写新分类的显示名称或文件夹名');
+    setBusy(true); const result = await api('/api/local/categories', { method: 'POST', headers: apiHeaders(true), body: JSON.stringify({ name, title }) });
+    $('local-category-title').value = ''; $('local-category-folder').value = ''; state.folderTouched = false;
+    await loadState(result.category.name); progress.textContent = `✅ 已新增空分类“${result.category.title}”，现在可在左侧选择它上传图标。`; progress.classList.add('ok');
+  } catch (error) { progress.textContent = error.message; progress.classList.add('error'); }
+  finally { setBusy(false); }
+}
+$('create-category-btn').addEventListener('click', createLocalCategory);
+$('local-category-folder').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); createLocalCategory(); } });
+$('local-category-title').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); createLocalCategory(); } });
+renderQueue(); loadState();

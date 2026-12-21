@@ -145,3 +145,26 @@ test('Docker 本地同一批分分类上传：每个文件独立分类，一次�
   ]) { const bad = await postJson(s.base, '/api/local/icons', { files }); assert.equal(bad.status, 400); }
   assert.deepEqual(fs.readdirSync(path.join(f.dataDir, 'icons')).sort(), snapshot); assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Should Not Exist')), false);
 });
+
+test('Docker 本地分类管理：独立新增空分类并登记标题，重复/非法拒绝，随后可直接上传到该分类', async (t) => {
+  const f = fixture(); t.after(f.cleanup); const s = await start({ dataDir: f.dataDir, seedDir: f.seedDir, distDir: f.distDir }); t.after(s.close);
+  let res = await postJson(s.base, '/api/local/categories', { name: 'Media Server', title: 'Media Server - 媒体服务' });
+  assert.equal(res.status, 201); let body = await res.json();
+  assert.deepEqual(body.category, { name: 'Media Server', title: 'Media Server - 媒体服务', count: 0 });
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Media Server')), true, '建立空目录');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8'))['Media Server'], 'Media Server - 媒体服务');
+  let state = await (await fetch(`${s.base}/api/local/state`)).json();
+  assert.deepEqual(state.categories.find((c) => c.name === 'Media Server'), { name: 'Media Server', title: 'Media Server - 媒体服务', count: 0, files: [] });
+  assert.equal((await (await fetch(`${s.base}/db.json`)).json())['Media Server'], undefined, '空分类暂不出现在前台 db，上传首张图标后出现');
+  // 只填显示名称：自动取“ - ”前作为文件夹名；标题留空则使用文件夹名
+  res = await postJson(s.base, '/api/local/categories', { name: 'Media Server - 重复', title: '' }); // 文件夹名包含“ - ”是合法字面名，不是自动拆分
+  assert.equal(res.status, 201); assert.equal((await res.json()).category.title, 'Media Server - 重复');
+  res = await postJson(s.base, '/api/local/categories', { name: 'media server', title: '重复' }); assert.equal(res.status, 409);
+  for (const bad of [{ name: '../evil', title: 'bad' }, { name: '', title: 'bad' }, { name: 'Valid', title: 'bad\u0007' }]) { res = await postJson(s.base, '/api/local/categories', bad); assert.equal(res.status, 400, JSON.stringify(bad)); }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8'))['../../evil'], undefined);
+  // 上传到刚创建的空分类：复用标题且不重复登记
+  res = await postJson(s.base, '/api/local/icons', { files: [{ name: 'Jellyfin.png', data: PNG.toString('base64'), category: 'Media Server' }] }); assert.equal(res.status, 201); body = await res.json();
+  assert.equal(body.categories[0].title, 'Media Server - 媒体服务'); assert.equal(body.totalIcons, 3);
+  state = await (await fetch(`${s.base}/api/local/state`)).json(); assert.equal(state.categories.find((c) => c.name === 'Media Server').count, 1);
+  assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8'))).filter((k) => k === 'Media Server').length, 1);
+});

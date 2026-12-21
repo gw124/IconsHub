@@ -36,14 +36,9 @@
         <div class="card-head"><div><span class="eyebrow">NEW ICONS</span><h1>新增本地图标</h1></div><span class="chip">单批最多 20 个</span></div>
         <p class="muted">支持 PNG / JPG / JPEG / SVG / WebP / ICO，单个 ≤ 20MB，单批合计 ≤ 100MB；同名自动追加 <code>-2</code>、<code>-3</code>，不覆盖已有图标。</p>
         <div class="field">
-          <label for="category-select">上传到分类（批量设置）</label>
+          <label for="category-select">上传到分类</label>
           <select id="category-select"></select>
-          <small class="muted">切换后先把队列中全部文件设为该分类，并作为后续新加入文件的默认分类；每个文件下方仍可单独选择其它分类，同一批可分别保存到不同本地分类。</small>
-        </div>
-        <div id="new-category-fields" class="new-category-grid" hidden>
-          <div class="field"><label for="new-category-title">新分类名称（显示标题）</label><input id="new-category-title" type="text" maxlength="120" placeholder="例如：Media Server - 媒体服务" autocomplete="off"></div>
-          <div class="field"><label for="new-category-name">本地文件夹名 / 链接路径 <span id="folder-mode" class="mode-badge">自动提取</span></label><input id="new-category-name" type="text" maxlength="80" placeholder="例如：Media Server" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-          <small class="muted wide">显示标题可独立设置；本地实际目录为 <code>/data/icons/&lt;文件夹名&gt;/</code>。标题输入“名称 - 说明”时自动取前面的名称作为文件夹名，也可手动修改。</small>
+          <small class="muted">这里选择的是<strong>之后新加入队列的文件</strong>所用分类；切换它不会改变已经在队列里的文件。每个文件下方仍可单独选择其它分类，同一批可分别保存到不同本地分类。需要新分类请先在右侧「新增本地分类」创建。</small>
         </div>
         <label id="drop-zone" class="drop-zone" for="file-input">
           <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
@@ -58,11 +53,19 @@
       <section class="card library-card">
         <div class="card-head"><div><span class="eyebrow">LOCAL LIBRARY</span><h2>本地图标库</h2></div><button id="refresh-btn" type="button" class="btn btn-secondary btn-small">刷新</button></div>
         <p class="muted">以下文件来自容器本地目录；删除只影响本地副本，不会删除云端仓库或镜像内置种子。</p>
+        <div class="category-create-panel">
+          <div><strong>新增本地分类</strong><small>先创建空分类，再到左侧选择它上传图标；仅新建分类，不会上传文件。</small></div>
+          <div class="category-create-grid">
+            <input id="local-category-title" type="text" maxlength="120" placeholder="显示名称，例如 Media Server - 媒体服务" autocomplete="off" aria-label="新分类显示名称">
+            <input id="local-category-folder" type="text" maxlength="80" placeholder="文件夹名，例如 Media Server" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="新分类本地文件夹名">
+            <button id="create-category-btn" type="button" class="btn btn-secondary">＋ 新增分类</button>
+          </div>
+          <span id="category-create-progress" class="category-create-progress" role="status" aria-live="polite"></span>
+        </div>
         <div id="library" class="library"><p class="empty">正在读取本地图标…</p></div>
       </section>
     </div>
   </main>
-  <input id="dir-picker" type="file" webkitdirectory multiple hidden aria-hidden="true">
   <script type="module" src="./local-admin.mjs"></script>
 </body>
 </html>

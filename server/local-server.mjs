@@ -211,6 +211,22 @@ function deleteLocalIcons({ iconsDir, titlesFile, payload }) {
   return { deleted, totalIcons: listLocalCatalog(iconsDir, titlesFile).totalIcons };
 }
 
+/** 在本地分类管理中新建空分类：只登记 category-titles.json 并建立空目录，不上传图标。 */
+function createLocalCategory({ iconsDir, titlesFile, payload }) {
+  if (!payload || typeof payload !== 'object') throw httpError('分类内容格式无效');
+  let name; try { name = sanitizeIconCategory(payload.name); } catch (error) { throw httpError(error.message); }
+  const rawTitle = typeof payload.title === 'string' ? payload.title.trim() : '';
+  let title; try { title = rawTitle ? validateCategoryTitle(rawTitle, '新分类显示标题') : name; } catch (error) { throw httpError(error.message); }
+  const titles = readTitles(titlesFile);
+  const lower = name.toLowerCase();
+  const existing = titles.find((entry) => entry.name.toLowerCase() === lower) || actualCategoryNames(iconsDir).find((item) => item.toLowerCase() === lower);
+  if (existing) throw httpError(`分类“${existing}”已存在`, 409);
+  const added = addCategoryEntry(titles, name, rawTitle);
+  atomicWrite(titlesFile, serializeCategoryTitles(added.entries));
+  fs.mkdirSync(path.join(iconsDir, added.entry.name), { recursive: true });
+  return { category: { name: added.entry.name, title: added.entry.title, count: 0 } };
+}
+
 /**
  * 创建可测试的本地服务器。
  * @param {{dataDir:string, seedDir:string, distDir?:string, localAdminDir?:string, adminToken?:string, logger?:Console}} options
@@ -254,6 +270,11 @@ export function createLocalServer({ dataDir, seedDir, distDir = path.join(APP_RO
     if (pathname === '/api/local/state' && req.method === 'GET') {
       const catalog = listLocalCatalog(iconsDir, titlesFile);
       json(req, res, 200, { ok: true, mode: 'local', authRequired: Boolean(adminToken), cdnEnabled: false, limits: { maxFiles: MAX_UPLOAD_FILES, maxFileBytes: MAX_ICON_BYTES, maxTotalBytes: MAX_UPLOAD_BYTES }, ...catalog }); return;
+    }
+    if (pathname === '/api/local/categories' && req.method === 'POST') {
+      if (!allowed(req)) { req.resume(); json(req, res, 401, { ok: false, error: '需要本地管理令牌（ICONSHUB_LOCAL_ADMIN_TOKEN）' }); return; }
+      const payload = await readJsonBody(req);
+      json(req, res, 201, { ok: true, ...createLocalCategory({ iconsDir, titlesFile, payload }) }); return;
     }
     if (pathname === '/api/local/icons' && (req.method === 'POST' || req.method === 'DELETE')) {
       if (!allowed(req)) { req.resume(); json(req, res, 401, { ok: false, error: '需要本地管理令牌（ICONSHUB_LOCAL_ADMIN_TOKEN）' }); return; }
