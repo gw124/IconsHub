@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>IconsHub 管理后台</title>
-    <link rel="stylesheet" href="./admin.css?v=06268a37c8b5">
+    <link rel="stylesheet" href="./admin.css?v=5ecccd038273">
 </head>
 <body>
     <header class="topbar">
@@ -79,21 +79,9 @@
                         </div>
                         <p class="muted">支持 PNG、JPG、JPEG、SVG、WebP、ICO。单个图标 ≤ 20MB；每次最多 20 个文件、合计 ≤ 100MB。原文件提交到 <code>public/icon/&lt;分类&gt;/</code>，自动重建 <code>db.json</code> 并发布；构建时会另外压缩发布副本中的大图，仓库保留原图。</p>
                         <div class="form-row">
-                            <label for="category-select">上传到分类（批量设置）</label>
+                            <label for="category-select">上传到分类</label>
                             <select id="category-select"></select>
-                            <small class="muted">切换后先把队列中全部文件设为该分类，并作为后续新加入文件的默认分类；每个文件下方仍可单独选择其它分类，同一批可分别上传到不同分类。</small>
-                        </div>
-                        <div id="new-category-row" class="new-category-grid" hidden>
-                            <div class="form-row">
-                                <label for="new-category-title">新分类名称（显示标题）</label>
-                                <input id="new-category-title" type="text" maxlength="120" placeholder="例如：xxxxx - 新分类" autocomplete="off">
-                                <small class="muted">首页、分类筛选和上传下拉框显示这个名称。可直接输入“英文名 - 中文名”，下方会自动提取 GitHub 文件夹名；留空则使用文件夹名。</small>
-                            </div>
-                            <div class="form-row">
-                                <label for="new-category-name">GitHub 文件夹名 / 链接路径 <span id="new-category-folder-mode" class="folder-mode-badge">自动提取</span></label>
-                                <input id="new-category-name" type="text" maxlength="80" placeholder="例如：xxxxx" autocomplete="off" autocapitalize="off" spellcheck="false">
-                                <small class="muted">实际目录为 <code>public/icon/&lt;文件夹名&gt;/</code>，例如名称填 <code>xxxxx - 新分类</code> 时目录为 <code>public/icon/xxxxx/</code>。自动提取后可手动修改，手动改过就不再自动覆盖。</small>
-                            </div>
+                            <small class="muted">这里选择的是<strong>之后新加入队列的文件</strong>所用分类；切换它不会改变已经在队列里的文件。每个文件下方仍可单独选择其它分类，同一批可分别上传到不同分类。需要新分类请先到「分类管理」创建。</small>
                         </div>
                         <label id="drop-zone" class="drop-zone" for="file-input">
                             <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
@@ -298,6 +286,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=6f054ab0c6ae"></script>
+    <script type="module" src="./admin.mjs?v=67e9ad0c48e2"></script>
 </body>
 </html>
