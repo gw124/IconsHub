@@ -250,11 +250,11 @@
             <section id="view-content" class="admin-view" data-view="content" role="tabpanel" aria-labelledby="tab-content" hidden>
                 <div class="section-intro">
                     <span class="section-icon rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
-                    <div><h2>图标管理</h2><p>按分类查看 <code>public/icon/</code> 中已有的图标，可勾选后批量删除。删除会写入 Git 历史并自动重新构建发布，之后仍可从旧提交恢复。</p></div>
+                    <div><h2>图标管理</h2><p>按分类查看 <code>public/icon/</code> 中已有的图标，可逐项重命名，或勾选后批量删除。重命名只改文件名、不改图标内容和分类；重命名与删除都会写入 Git 历史并自动重新构建发布，之后仍可从旧提交恢复。</p></div>
                 </div>
                 <section class="card form-card">
                     <div class="section-head">
-                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；勾选需要删除的图标后点击右上角按钮。</p></div>
+                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；点击图标右侧“重命名”可原地修改文件名（扩展名保持不变），勾选需要删除的图标后点击右上角按钮。</p></div>
                         <button type="button" id="delete-btn" class="btn btn-danger" disabled>删除所选图标</button>
                     </div>
                     <div class="library-toolbar">

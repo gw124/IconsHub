@@ -194,6 +194,27 @@ async function saveUpload({ iconsDir, titlesFile, payload }) {
   };
 }
 
+/** 重命名本地图标：仅改同一分类目录下的文件名，不覆盖已有文件，不改动内容和分类标题。 */
+function renameLocalIcon({ iconsDir, titlesFile, payload }) {
+  if (!payload || typeof payload !== 'object') throw httpError('重命名内容格式无效');
+  let category; try { category = sanitizeIconCategory(payload.category); } catch (error) { throw httpError(error.message); }
+  const oldName = payload.name;
+  if (typeof oldName !== 'string' || !oldName || oldName !== path.basename(oldName) || oldName.includes('\\') || oldName.startsWith('.') || !iconKind(oldName)) throw httpError('原图标文件名无效');
+  const actualCategory = actualCategoryNames(iconsDir).find((name) => name.toLowerCase() === category.toLowerCase());
+  if (!actualCategory) throw httpError(`图标不存在：${category}/${oldName}`, 404);
+  const dir = path.join(iconsDir, actualCategory);
+  const source = path.join(dir, oldName);
+  try { if (!fs.statSync(source).isFile()) throw new Error(); } catch { throw httpError(`图标不存在：${actualCategory}/${oldName}`, 404); }
+  let nextName; try { nextName = sanitizeIconFileName(payload.newName); } catch (error) { throw httpError(error.message); }
+  if (iconKind(nextName) !== iconKind(oldName)) throw httpError(`重命名只能修改名称，扩展名需保持 .${iconKind(oldName)}`);
+  if (nextName === oldName) throw httpError('新文件名与原文件名相同');
+  // Linux 区分大小写、macOS 默认不区分；统一按大小写不敏感检查目标同名，仅允许只改大小写的自身重命名
+  const names = fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+  if (names.some((name) => name !== oldName && name.toLowerCase() === nextName.toLowerCase())) throw httpError(`同一分类下已存在文件“${nextName}”，请换一个名称`, 409);
+  fs.renameSync(source, path.join(dir, nextName));
+  return { category: actualCategory, oldName, newName: nextName, totalIcons: listLocalCatalog(iconsDir, titlesFile).totalIcons };
+}
+
 function deleteLocalIcons({ iconsDir, titlesFile, payload }) {
   if (!payload || !Array.isArray(payload.paths) || !payload.paths.length) throw httpError('请选择要删除的本地图标');
   if (payload.paths.length > MAX_UPLOAD_FILES) throw httpError(`单次最多删除 ${MAX_UPLOAD_FILES} 个图标`);
@@ -254,7 +275,7 @@ export function createLocalServer({ dataDir, seedDir, distDir = path.join(APP_RO
   }
 
   async function handle(req, res) {
-    if (!['GET', 'HEAD', 'POST', 'DELETE'].includes(req.method)) { send(req, res, 405, 'Method Not Allowed\n', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
+    if (!['GET', 'HEAD', 'POST', 'DELETE', 'PATCH'].includes(req.method)) { send(req, res, 405, 'Method Not Allowed\n', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
     let pathname; try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { send(req, res, 400, 'Bad Request\n', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
     if (pathname.includes('\0')) { send(req, res, 400, 'Bad Request\n', { 'Content-Type': 'text/plain; charset=utf-8' }); return; }
 
@@ -276,10 +297,11 @@ export function createLocalServer({ dataDir, seedDir, distDir = path.join(APP_RO
       const payload = await readJsonBody(req);
       json(req, res, 201, { ok: true, ...createLocalCategory({ iconsDir, titlesFile, payload }) }); return;
     }
-    if (pathname === '/api/local/icons' && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (pathname === '/api/local/icons' && (req.method === 'POST' || req.method === 'DELETE' || req.method === 'PATCH')) {
       if (!allowed(req)) { req.resume(); json(req, res, 401, { ok: false, error: '需要本地管理令牌（ICONSHUB_LOCAL_ADMIN_TOKEN）' }); return; }
       const payload = await readJsonBody(req);
       if (req.method === 'POST') json(req, res, 201, { ok: true, ...(await saveUpload({ iconsDir, titlesFile, payload })) });
+      else if (req.method === 'PATCH') json(req, res, 200, { ok: true, ...renameLocalIcon({ iconsDir, titlesFile, payload }) });
       else json(req, res, 200, { ok: true, ...deleteLocalIcons({ iconsDir, titlesFile, payload }) }); return;
     }
     if (pathname.startsWith('/api/')) { json(req, res, 404, { ok: false, error: '接口不存在' }); return; }

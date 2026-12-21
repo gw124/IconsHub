@@ -168,3 +168,26 @@ test('Docker 本地分类管理：独立新增空分类并登记标题，重复/
   state = await (await fetch(`${s.base}/api/local/state`)).json(); assert.equal(state.categories.find((c) => c.name === 'Media Server').count, 1);
   assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8'))).filter((k) => k === 'Media Server').length, 1);
 });
+
+test('Docker 本地图标重命名：同一分类内原地改名，内容/统计/标题不变，旧地址失效；冲突与非法扩展名整批拒绝', async (t) => {
+  const f = fixture(); t.after(f.cleanup); const s = await start({ dataDir: f.dataDir, seedDir: f.seedDir, distDir: f.distDir }); t.after(s.close);
+  const patch = (data) => fetch(`${s.base}/api/local/icons`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  let res = await patch({ category: 'Common', name: 'Cloud.png', newName: 'Cloud 云盘.svg' }); assert.equal(res.status, 400, '不能通过改名扩展名改变内容类型');
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Common', 'Cloud.png')), true);
+  res = await patch({ category: '../Common', name: '../Cloud.png', newName: 'evil.png' }); assert.equal(res.status, 400, '原文件名禁止路径穿越');
+  res = await patch({ category: 'Common', name: 'Missing.png', newName: 'New.png' }); assert.equal(res.status, 404);
+  res = await patch({ category: 'Common', name: 'Cloud.png', newName: 'Cloud 云盘.png' }); assert.equal(res.status, 200);
+  let body = await res.json(); assert.equal(body.ok, true); assert.deepEqual([body.category, body.oldName, body.newName, body.totalIcons], ['Common', 'Cloud.png', 'Cloud 云盘.png', 2]);
+  const newFile = path.join(f.dataDir, 'icons', 'Common', 'Cloud 云盘.png'); assert.deepEqual(fs.readFileSync(newFile), PNG); assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Common', 'Cloud.png')), false);
+  assert.equal((await fetch(`${s.base}/icon/Common/Cloud.png`)).status, 404); let image = await fetch(`${s.base}/icon/${encodeURIComponent('Common')}/${encodeURIComponent('Cloud 云盘.png')}`); assert.equal(image.status, 200); assert.deepEqual(Buffer.from(await image.arrayBuffer()), PNG);
+  let db = await (await fetch(`${s.base}/db.json`)).json(); assert.deepEqual(db.Common, [{ name: 'Cloud 云盘', type: 'png', ext: '.png' }]); assert.equal(db['Personal Assets'].length, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8')), { Common: 'Common - 常用', 'Personal Assets': 'Personal Assets - 个人素材' });
+  // 上传第二张后，重命名为已有文件（大小写不敏感）必须拒绝且两者都保留
+  res = await postJson(s.base, '/api/local/icons', { files: [{ name: 'Other.png', data: SVG.toString('base64'), category: 'Common' }] }); assert.equal(res.status, 201);
+  res = await patch({ category: 'common', name: 'Cloud 云盘.png', newName: 'other.png' }); assert.equal(res.status, 409);
+  assert.equal(fs.existsSync(newFile), true); assert.deepEqual(fs.readFileSync(path.join(f.dataDir, 'icons', 'Common', 'Other.png')), SVG);
+  res = await patch({ category: 'Common', name: 'Cloud 云盘.png', newName: 'Cloud 云盘.png' }); assert.equal(res.status, 400);
+  // 仅改大小写可行
+  res = await patch({ category: 'Common', name: 'Other.png', newName: 'OTHER.png' }); assert.equal(res.status, 200);
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Common', 'OTHER.png')), true); db = await (await fetch(`${s.base}/db.json`)).json(); assert.deepEqual(db.Common.map((item) => item.name), ['Cloud 云盘', 'OTHER']);
+});

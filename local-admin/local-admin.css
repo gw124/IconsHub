@@ -113,3 +113,17 @@ input[type=text]:focus,input[type=password]:focus,select:focus { border-color:#7
 .category-create-progress.error { color:var(--red); }
 @media (max-width:1100px) { .category-create-grid { grid-template-columns:1fr 1fr; } .category-create-grid .btn { grid-column:1/-1; justify-self:start; } }
 @media (max-width:520px) { .category-create-grid { grid-template-columns:1fr; } }
+
+/* 本地图标重命名：行内编辑文件名 */
+.file-row .file-rename { flex:none; border:1px solid transparent; border-radius:6px; background:transparent; color:#35689b; cursor:pointer; font:inherit; font-size:.74rem; font-weight:600; padding:.14rem .36rem; }
+.file-row .file-rename:hover:not(:disabled) { background:#eaf3fe; border-color:#c7ddf6; color:#1f5b9b; }
+.file-row.is-renaming { flex-wrap:wrap; padding:.38rem .32rem; border:1px solid #bcd8f7; border-radius:9px; background:#f1f8ff; }
+.file-row.is-renaming + .file-row { border-top:0; }
+.rename-input { flex:1; min-width:90px; padding:.24rem .4rem; border:1px solid #79aeea; border-radius:6px; outline:0; background:#fff; color:#173958; font:inherit; font-size:.78rem; }
+.rename-input:focus { border-color:#2f7de1; box-shadow:0 0 0 3px rgba(47,125,225,.14); }
+.file-row .rename-save,.file-row .rename-cancel { flex:none; padding:.18rem .44rem; border-radius:6px; font:inherit; font-size:.73rem; font-weight:650; cursor:pointer; }
+.file-row .rename-save { border:1px solid #2f7de1; background:#2f7de1; color:#fff; }
+.file-row .rename-save:hover:not(:disabled) { background:#2169ca; }
+.file-row .rename-cancel { border:1px solid #d5e0ec; background:#fff; color:#4e657d; }
+.file-row .rename-cancel:hover:not(:disabled) { background:#eef4fa; }
+.file-row button:disabled,.rename-input:disabled { opacity:.5; cursor:not-allowed; }

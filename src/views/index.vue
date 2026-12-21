@@ -64,6 +64,10 @@
             <button type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
           </div>
           <span v-else class="direct-only-badge" title="管理员已关闭 CDN，仅允许复制当前站点的直连地址">仅直连</span>
+          <a v-if="showToolbarSettings" href="admin/#site" class="toolbar-settings" data-toolbar-settings title="打开 IconsHub 后台站点设置" aria-label="打开后台设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>设置</span>
+          </a>
         </div>
       </div>
     </div>
@@ -384,6 +388,8 @@ const hasSecondLine = computed(() => config.footerLinks.length > 0 || config.adm
 // 本地 Docker 版无需 GitHub 登录：页脚直接显示 Settings 入口，由本地后台管理 /api/local/；GitHub Pages 保持原登录态逻辑
 const showLogin = computed(() => !config.localMode && config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
 const showAdminTools = computed(() => config.localMode || (config.admin.visible && config.admin.oauthReady && adminLoggedIn.value));
+/** CDN 后的快捷设置入口：Docker 本地版直接可用；Pages 版要求已登录且通过 GitHub 管理员校验，普通访客完全不渲染。 */
+const showToolbarSettings = computed(() => showAdminTools.value && (config.localMode || adminVerified.value));
 
 function formatCategoryTitle(category: string): string {
   return localCategoryTitles.value[category] || config.categoryTitles[category] || category;
@@ -887,6 +893,47 @@ onBeforeUnmount(() => {
   line-height: 1.4;
   white-space: nowrap;
   transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.toolbar-settings {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px 6px 9px;
+  border: 1px solid #e4e4e7;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink-3);
+  font-family: var(--font-global);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.toolbar-settings svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  transition: transform 0.3s ease;
+}
+
+.toolbar-settings:hover {
+  border-color: #d4d4d8;
+  background: #f4f4f5;
+  color: var(--ink);
+}
+
+.toolbar-settings:hover svg {
+  transform: rotate(35deg);
+}
+
+.toolbar-settings:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .segment:hover {

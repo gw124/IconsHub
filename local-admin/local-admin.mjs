@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { categories: [], queue: [], lastUploaded: null, token: sessionStorage.getItem('iconshub_local_admin_token') || '', folderTouched: false, busy: false };
+const state = { categories: [], queue: [], lastUploaded: null, token: sessionStorage.getItem('iconshub_local_admin_token') || '', folderTouched: false, busy: false, renaming: null };
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 20;
@@ -18,7 +18,7 @@ async function api(path, options = {}) {
   return data;
 }
 
-function setBusy(busy) { state.busy = busy; $('upload-btn').disabled = busy || state.queue.length === 0; $('refresh-btn').disabled = busy; $('category-select').disabled = busy; document.querySelectorAll('.file-delete').forEach((b) => { b.disabled = busy; }); }
+function setBusy(busy) { state.busy = busy; $('upload-btn').disabled = busy || state.queue.length === 0; $('refresh-btn').disabled = busy; $('category-select').disabled = busy; document.querySelectorAll('.file-delete,.file-rename,.rename-save,.rename-cancel,.rename-input').forEach((b) => { b.disabled = busy; }); }
 
 function renderSelect(preferred) {
   const select = $('category-select'); const previous = preferred || select.value; select.textContent = '';
@@ -99,11 +99,26 @@ function renderLibrary() {
     const list = document.createElement('ul'); list.className = 'file-list';
     for (const file of category.files) {
       const row = document.createElement('li'); row.className = 'file-row';
+      const editing = state.renaming === `${category.name}/${file.filename}`;
       const kind = document.createElement('span'); kind.className = 'file-kind'; kind.textContent = file.kind || fileKind(file.filename);
-      const name = document.createElement('span'); name.className = 'file-name'; name.textContent = file.filename; name.title = file.filename;
       const size = document.createElement('span'); size.className = 'file-size'; size.textContent = formatBytes(file.size);
-      const del = document.createElement('button'); del.type = 'button'; del.className = 'file-delete'; del.textContent = '删除'; del.title = `从本地删除 ${file.filename}`; del.dataset.path = `${category.name}/${file.filename}`; del.disabled = state.busy;
-      del.addEventListener('click', () => deleteFile(del.dataset.path)); row.append(kind, name, size, del); list.appendChild(row);
+      if (!editing) {
+        const name = document.createElement('span'); name.className = 'file-name'; name.textContent = file.filename; name.title = file.filename;
+        const rename = document.createElement('button'); rename.type = 'button'; rename.className = 'file-rename'; rename.textContent = '重命名'; rename.title = `重命名 ${file.filename}`; rename.disabled = state.busy;
+        rename.addEventListener('click', () => { state.renaming = `${category.name}/${file.filename}`; renderLibrary(); });
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'file-delete'; del.textContent = '删除'; del.title = `从本地删除 ${file.filename}`; del.dataset.path = `${category.name}/${file.filename}`; del.disabled = state.busy;
+        del.addEventListener('click', () => deleteFile(del.dataset.path)); row.append(kind, name, size, rename, del);
+      } else {
+        const input = document.createElement('input'); input.type = 'text'; input.className = 'rename-input'; input.value = file.filename; input.maxLength = 220; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('aria-label', `输入 ${file.filename} 的新文件名`); input.disabled = state.busy;
+        const save = document.createElement('button'); save.type = 'button'; save.className = 'rename-save'; save.textContent = '保存'; save.disabled = state.busy;
+        const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'rename-cancel'; cancel.textContent = '取消'; cancel.disabled = state.busy;
+        const submit = () => { if (!state.busy) void renameFile(category, file, input.value); };
+        save.addEventListener('click', submit); cancel.addEventListener('click', () => { state.renaming = null; renderLibrary(); });
+        input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } else if (event.key === 'Escape') { event.preventDefault(); state.renaming = null; renderLibrary(); } });
+        row.classList.add('is-renaming'); row.append(kind, input, size, save, cancel);
+        queueMicrotask(() => { input.focus(); input.select(); });
+      }
+      list.appendChild(row);
     }
     details.appendChild(list); host.appendChild(details);
   }
@@ -138,6 +153,22 @@ async function upload() {
     setProgress(result.categories.length === 1 ? `✅ 已保存 ${uploadedTotal} 个图标到本地分类“${result.title}”，首页会在下次检查更新时提示刷新。` : `✅ 已保存 ${uploadedTotal} 个图标到 ${result.categories.length} 个本地分类，首页会在下次检查更新时提示刷新。`, 'ok');
   } catch (error) { setProgress(error.message, 'error'); }
   finally { setBusy(false); renderQueue(); }
+}
+
+async function renameFile(category, file, rawNewName) {
+  if (state.busy) return;
+  const nextName = String(rawNewName || '').normalize('NFC').trim().replace(/[\u0000-\u001f\u007f:*?"<>|]/g, '_').replace(/[\\/]/g, '_');
+  if (!nextName) { setProgress('新文件名不能为空', 'error'); return; }
+  if (nextName === file.filename) { setProgress('新文件名与原文件名相同', 'error'); return; }
+  if (!window.confirm(`确定将“${file.filename}”重命名为“${nextName}”吗？\n\n只修改本地文件名与访问路径，图标内容和分类标题不变；旧链接会失效。`)) return;
+  setBusy(true);
+  try {
+    const result = await api('/api/local/icons', { method: 'PATCH', headers: apiHeaders(true), body: JSON.stringify({ category: category.name, name: file.filename, newName: nextName }) });
+    state.renaming = null;
+    await loadState(result.category);
+    setProgress(`✅ 已将“${file.filename}”重命名为“${result.newName}”，首页会在下次检查更新时提示刷新。`, 'ok');
+  } catch (error) { setProgress(error.message, 'error'); }
+  finally { setBusy(false); }
 }
 
 async function deleteFile(relativePath) {

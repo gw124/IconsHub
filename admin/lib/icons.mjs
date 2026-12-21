@@ -129,3 +129,24 @@ export function listIconCategoriesFromTree(entries, { prefix = `${ICON_ROOT}/` }
     return { name, files, count: files.length };
   }).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' }));
 }
+
+/**
+ * 计算图标重命名后的仓库路径：只允许修改名称主体，扩展名必须保持不变（避免内容类型与后缀不一致）。
+ * 允许仅大小写不同的重命名；与同目录下其它文件大小写不敏感重名时拒绝，不自动追加序号。
+ * 返回 { path, name, category, oldPath }。
+ */
+export function renamedIconPath(category, oldName, newName, existingPaths = []) {
+  const safeCategory = sanitizeIconCategory(category);
+  const oldSafe = sanitizeIconFileName(oldName);
+  const next = sanitizeIconFileName(newName);
+  if (iconExtensionOf(next) !== iconExtensionOf(oldSafe)) {
+    throw new Error(`重命名只能修改名称，扩展名需保持 ${iconExtensionOf(oldSafe)}`);
+  }
+  if (next === oldName || next === oldSafe) throw new Error('新文件名与原文件名相同');
+  const sourcePath = `${ICON_ROOT}/${safeCategory}/${oldName}`;
+  const targetPath = `${ICON_ROOT}/${safeCategory}/${next}`;
+  const sourceLower = sourcePath.toLowerCase();
+  const collision = Array.from(existingPaths, String).some((path) => path.toLowerCase() === targetPath.toLowerCase() && path.toLowerCase() !== sourceLower);
+  if (collision) throw new Error(`同一分类下已存在文件“${next}”，请换一个名称`);
+  return { path: targetPath, name: next, category: safeCategory, oldPath: sourcePath };
+}
