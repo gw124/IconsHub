@@ -11,7 +11,7 @@ import { siteFontsFromConfig, validateSiteFonts } from './font-settings.mjs?v=83
 const CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 export const CONFIG_FILE_PATH = 'config.yml';
 export const DEFAULT_COPY_MODE = 'cdn';
-export const COPY_MODES = Object.freeze(['cdn', 'direct']);
+export const COPY_MODES = Object.freeze(['cdn', 'direct', 'github']);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -90,7 +90,7 @@ export function validateCdnBaseUrl(value) {
 
 export function validateCopyMode(value) {
   const mode = String(value ?? '').trim();
-  if (!COPY_MODES.includes(mode)) throw new Error('默认复制线路只能是 CDN 或直连');
+  if (!COPY_MODES.includes(mode)) throw new Error('默认复制线路只能是 CDN、直连或 GitHub Raw');
   return mode;
 }
 

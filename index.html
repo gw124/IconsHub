@@ -1,2 +1,14 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#fafafa"><meta name="description" content="提供在线图标链接，用于个人 NAS 设备显示使用。"><link rel="icon" href="favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><title>Icons Hub</title><style>html { background: #fafafa; }
-      body { margin: 0; }</style><script defer="defer" src="assets/js/chunk-vendors.2ee8f958.js"></script><script defer="defer" src="assets/js/app.8cf8a322.js"></script><link href="assets/css/app.a5641473.css" rel="stylesheet"></head><body><noscript><strong>IconsHub 需要启用 JavaScript 才能搜索和复制图标链接，请在浏览器设置中开启后刷新页面。</strong></noscript><div id="app"></div></body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#fafafa"><meta name="description" content="提供在线图标链接，用于个人 NAS 设备显示使用。"><link rel="icon" href="favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><title>Icons Hub</title><style>html { background: #fafafa; }
+      html[data-theme="dark"] { background: #0f1115; }
+      body { margin: 0; }</style><script>// 在首屏绘制前应用主题，避免先亮后暗闪烁；值与 src/utils/theme.ts 的偏好保持一致。
+      (function () {
+        try {
+          var saved = localStorage.getItem('iconshub_theme_preference_v1') || 'auto';
+          var preference = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
+          var dark = preference === 'dark' || (preference === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0f1115' : '#fafafa');
+        } catch (error) {}
+      })();</script><script defer="defer" src="assets/js/chunk-vendors.0d236ad3.js"></script><script defer="defer" src="assets/js/app.beaa01b3.js"></script><link href="assets/css/app.f4484833.css" rel="stylesheet"></head><body><noscript><strong>IconsHub 需要启用 JavaScript 才能搜索和复制图标链接，请在浏览器设置中开启后刷新页面。</strong></noscript><div id="app"></div></body></html>
