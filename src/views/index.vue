@@ -61,7 +61,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
             <span>{{ updateLabel }}</span>
           </button>
-          <span class="mode-label" id="copy-mode-label">复制线路</span>
+          <span class="mode-label" id="copy-mode-label">线路</span>
           <div v-if="cdnEnabled" class="segmented" role="group" aria-labelledby="copy-mode-label">
             <button type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
             <button type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
