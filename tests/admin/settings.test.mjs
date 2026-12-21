@@ -50,6 +50,7 @@ test('读取现有 config.yml 为表单，得到站点信息、默认线路与�
   assert.equal(form.cdnEnabled, true);
   assert.equal(form.cdnDefaultMode, 'cdn');
   assert.equal(form.cdnBaseUrl, '');
+  assert.equal(form.githubEnabled, true);
   assert.deepEqual(form.footerSocial.links.map((x) => [x.name, x.enabled]), [['Github', true], ['Blog', true], ['Email', true], ['Telegram', false]]);
   assert.deepEqual(form.fonts.header, { fontA: '', fontB: 'Inter' });
   assert.throws(() => formFromSiteConfig(null), /顶层必须是对象/);
@@ -158,6 +159,17 @@ test('表单校验：空标题、控制字符、危险链接、非法年份、�
   const githubDefault = applySiteSettings(repoConfig, { ...form, cdnEnabled: false, cdnDefaultMode: 'github', cdnBaseUrl: '' });
   assert.equal(githubDefault.cdn.defaultMode, 'github'); assert.equal(githubDefault.cdn.enabled, false);
   assert.equal(formFromSiteConfig(githubDefault).cdnDefaultMode, 'github');
+  // GitHub Raw 独立开关：关闭只落盘 githubRaw.enabled:false，不影响 CDN；重新启用清掉冗余字段
+  const noRaw = applySiteSettings(repoConfig, { ...form, githubEnabled: false });
+  assert.deepEqual(noRaw.githubRaw, { enabled: false }); assert.equal(noRaw.cdn.defaultMode, 'cdn'); assert.equal('enabled' in noRaw.cdn, false);
+  assert.equal(formFromSiteConfig(noRaw).githubEnabled, false);
+  const reenabled = applySiteSettings(noRaw, { ...formFromSiteConfig(noRaw), githubEnabled: true });
+  assert.equal('githubRaw' in reenabled, false); assert.equal('enabled' in reenabled.cdn, false);
+  const keepExtra = applySiteSettings({ ...repoConfig, githubRaw: { enabled: false, note: 'custom' } }, { ...form, githubEnabled: true });
+  assert.deepEqual(keepExtra.githubRaw, { note: 'custom' });
+  const { githubEnabled, ...legacyNoGithub } = form;
+  assert.deepEqual(applySiteSettings(noRaw, legacyNoGithub).githubRaw, { enabled: false }, '旧调用方未提供 githubEnabled 时保留原开关');
+  assert.throws(() => applySiteSettings(repoConfig, { ...form, githubEnabled: 'false' }), /GitHub Raw 开关必须是布尔值/);
   // 表单里 footerSocial / fonts 的非法值沿用它俩自己的校验错误
   assert.throws(() => applySiteSettings(repoConfig, { ...form, footerSocial: { secondLineEnabled: true, links: [{ name: 'X', url: 'javascript:1', icon: 'Link', enabled: true }] } }), /URL 只允许/);
   assert.throws(() => applySiteSettings(repoConfig, { ...form, fonts: { header: { fontA: 'x; y', fontB: 'Inter' }, cards: {}, global: {}, footer: {} } }), /字体|格式无效/);

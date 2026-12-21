@@ -183,14 +183,22 @@
                             </div>
                         </section>
                         <section class="card form-card">
-                            <div class="card-heading"><h3>图标复制线路</h3><p>首页的“线路”分段决定点击图标时复制的地址：直连使用当前访问的站点域名，CDN 使用加速地址，GitHub 使用 raw.githubusercontent.com 的原始图标文件直链。访客手动切换后会记住自己的选择，默认线路只决定首次访问的初始选择。</p></div>
+                            <div class="card-heading"><h3>图标复制线路</h3><p>首页的“线路”分段决定点击图标时复制的地址：直连使用当前访问的站点域名，CDN 使用加速地址，GitHub 使用 raw.githubusercontent.com 的原始图标文件直链。CDN 与 GitHub Raw 各有独立开关，可分别显示或隐藏；直连始终保留。访客手动切换后会记住自己的选择，默认线路只决定首次访问的初始选择。</p></div>
                             <div class="cdn-toggle-row">
                                 <label class="switch-row" for="setting-cdn-enabled">
                                     <input id="setting-cdn-enabled" type="checkbox" checked>
                                     <span class="switch-ui" aria-hidden="true"></span>
-                                    <span class="switch-copy"><strong>启用 CDN 线路</strong><small>关闭后只隐藏 CDN 选项并停用 CDN 地址，访客之前保存的 CDN 偏好回退直连；直连与 GitHub Raw 仍可用。Docker 本地版固定仅直连，不启用 GitHub Raw。</small></span>
+                                    <span class="switch-copy"><strong>启用 CDN 线路</strong><small>关闭后隐藏 CDN 选项并停用 CDN 地址，访客之前保存的 CDN 偏好回退直连；不影响直连与 GitHub Raw，两个开关互相独立。Docker 本地版固定仅直连。</small></span>
                                 </label>
                                 <span id="cdn-state-pill" class="cdn-state-pill">CDN 已启用</span>
+                            </div>
+                            <div class="cdn-toggle-row">
+                                <label class="switch-row" for="setting-github-enabled">
+                                    <input id="setting-github-enabled" type="checkbox" checked>
+                                    <span class="switch-ui" aria-hidden="true"></span>
+                                    <span class="switch-copy"><strong>启用 GitHub Raw 线路</strong><small>使用 raw.githubusercontent.com 读取公开仓库内容分支的原始图标文件。关闭后隐藏 GitHub 选项，访客之前保存的 GitHub 偏好回退直连；不影响直连与 CDN。Docker 本地版固定不启用；仅公开仓库的 Raw 链接可匿名访问。</small></span>
+                                </label>
+                                <span id="github-state-pill" class="cdn-state-pill">GitHub Raw 已启用</span>
                             </div>
                             <div class="settings-grid settings-grid-basic" id="cdn-settings-block">
                                 <div class="form-row">

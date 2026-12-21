@@ -116,7 +116,7 @@ test('关闭 CDN：运行配置只允许直连，强制 defaultMode=direct 且�
   assert.equal(JSON.stringify(disabled).includes('cdn.example.com'), false);
   assert.deepEqual(buildSiteRuntimeConfig(withCdn, { iconData }).cdn, { enabled: true, defaultMode: 'cdn', baseUrl: 'https://cdn.example.com/icons' });
   assert.deepEqual(buildSiteRuntimeConfig({ ...repoConfig, cdn: { enabled: false } }, { iconData }).cdn, { enabled: false, baseUrl: '', defaultMode: 'direct' });
-  assert.equal(buildSiteRuntimeConfig(liveConfig, { iconData }).cdn.enabled, true, '仓库未显式关闭时默认为启用，保持旧行为');
+  assert.equal(buildSiteRuntimeConfig(repoConfig, { iconData }).cdn.enabled, true, '测试夹具未显式关闭时默认为启用，保持旧行为');
   // 只有显式布尔 false 才关闭；非法值按默认启用，避免手写字符串 "false" 产生歧义
   assert.equal(buildSiteRuntimeConfig({ ...withCdn, cdn: { ...withCdn.cdn, enabled: 'false' } }, { iconData }).cdn.enabled, true);
 });
@@ -136,6 +136,15 @@ test('GitHub Raw：从内容分支解析公开原始文件直链；独立于 CDN
   const local = buildSiteRuntimeConfig({ ...repoConfig, cdn: { enabled: false, defaultMode: 'github' } }, { env: { ICONSHUB_LOCAL_MODE: 'true' }, iconData });
   assert.deepEqual(local.githubRaw, { enabled: false, baseUrl: '', branch: 'main' });
   assert.equal(local.cdn.defaultMode, 'direct');
+  // 独立的 GitHub Raw 开关：关闭后运行配置不输出 Raw 基地址，默认 github 回退直连；CDN 不受影响
+  const withCdn = { ...repoConfig, cdn: { ...repoConfig.cdn, defaultMode: 'cdn', baseUrl: 'https://cdn.example.com/icons' } };
+  const noRaw = buildSiteRuntimeConfig({ ...withCdn, githubRaw: { enabled: false } }, { iconData });
+  assert.deepEqual(noRaw.githubRaw, { enabled: false, baseUrl: '', branch: 'main' });
+  assert.deepEqual(noRaw.cdn, { enabled: true, baseUrl: 'https://cdn.example.com/icons', defaultMode: 'cdn' });
+  const rawFallback = buildSiteRuntimeConfig({ ...withCdn, githubRaw: { enabled: false }, cdn: { enabled: false, defaultMode: 'github' } }, { iconData });
+  assert.equal(rawFallback.githubRaw.enabled, false); assert.equal(rawFallback.cdn.enabled, false); assert.equal(rawFallback.cdn.defaultMode, 'direct');
+  const onlyRaw = buildSiteRuntimeConfig({ ...repoConfig, githubRaw: { enabled: true } }, { iconData });
+  assert.equal(onlyRaw.githubRaw.enabled, true, '显式 enabled:true 与缺省均启用，默认不写冗余配置');
 });
 
 test('字体：默认 Inter + 系统中文；预设生成 Google Fonts 链接，自定义字体文件生成 @font-face 与稳定名称', () => {
@@ -176,8 +185,13 @@ test('仓库当前的 config.yml 可生成结构完整的运行配置（不锁�
   const runtime = buildSiteRuntimeConfig(liveConfig, { iconData, categoryTitles });
   assert.equal(typeof runtime.site.title, 'string');
   assert.ok(runtime.site.title.trim().length > 0);
-  assert.ok(['cdn', 'direct'].includes(runtime.cdn.defaultMode));
-  assert.match(runtime.cdn.baseUrl, /^https?:\/\//);
+  assert.ok(['cdn', 'direct', 'github'].includes(runtime.cdn.defaultMode));
+  // 线上 config.yml 可由管理员随时关闭 CDN；关闭时不输出 CDN 地址，默认线路不得停留在不可用的 cdn
+  if (runtime.cdn.enabled) assert.match(runtime.cdn.baseUrl, /^https?:\/\//);
+  else { assert.equal(runtime.cdn.baseUrl, ''); assert.notEqual(runtime.cdn.defaultMode, 'cdn'); }
+  assert.equal(typeof runtime.githubRaw.enabled, 'boolean');
+  if (runtime.githubRaw.enabled) assert.match(runtime.githubRaw.baseUrl, /^https:\/\/raw\.githubusercontent\.com\//);
+  else assert.equal(runtime.githubRaw.baseUrl, '');
   assert.ok(Array.isArray(runtime.footerLinks));
   assert.ok(runtime.fonts.variables.header.includes('PingFang SC'));
   assert.equal(typeof runtime.categoryTitles.Common, 'string');

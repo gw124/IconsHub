@@ -53,6 +53,11 @@ export function validateConfig() {
     }
   }
 
+  if (config.githubRaw !== undefined) {
+    if (typeof config.githubRaw !== 'object' || config.githubRaw === null || Array.isArray(config.githubRaw)) errors.push('githubRaw：必须是对象');
+    else if (config.githubRaw.enabled !== undefined && typeof config.githubRaw.enabled !== 'boolean') errors.push('githubRaw.enabled：必须是布尔值 true / false');
+  }
+
   let categoryTitles = {};
   try { categoryTitles = JSON.parse(fs.readFileSync(path.join(ROOT, 'category-titles.json'), 'utf8')); }
   catch (error) { errors.push(`category-titles.json：${error.message}`); }

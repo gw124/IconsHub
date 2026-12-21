@@ -175,6 +175,7 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
   const site = isPlainObject(config.site) ? config.site : {};
   const footer = isPlainObject(config.footer) ? config.footer : {};
   const cdnConfig = isPlainObject(config.cdn) ? config.cdn : {};
+  const githubRawConfig = isPlainObject(config.githubRaw) ? config.githubRaw : {};
   const clientId = text(env[RUNTIME_ADMIN_ENV.clientId]);
   const workerUrl = text(env[RUNTIME_ADMIN_ENV.workerUrl]);
   const adminVisible = Boolean(clientId || workerUrl);
@@ -215,9 +216,9 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     },
     fonts: buildFontAssets(isPlainObject(config.fonts) ? config.fonts : undefined),
     cdn: (() => {
-      // enabled:false = 关闭 CDN 选项；不输出 CDN 基地址。GitHub Raw 与直连不受此开关影响（本地模式除外）。
+      // enabled:false = 关闭 CDN 选项；不输出 CDN 基地址。GitHub Raw 有独立开关，本地模式一律禁用。
       const enabled = forceDisableCdn ? false : cdnConfig.enabled !== false;
-      const githubEnabled = !localMode;
+      const githubEnabled = !localMode && githubRawConfig.enabled !== false;
       const requested = cdnConfig.defaultMode;
       const defaultMode = githubEnabled && requested === 'github' ? 'github'
         : enabled && (requested === 'cdn' || requested === 'direct') ? requested : 'direct';
@@ -229,7 +230,7 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     })(),
     githubRaw: (() => {
       // raw.githubusercontent.com 只读取公开仓库原始文件；Docker 本地图标不在远端仓库，因此本地模式不启用。
-      const enabled = !localMode;
+      const enabled = !localMode && githubRawConfig.enabled !== false;
       return {
         enabled,
         baseUrl: enabled ? resolveGithubRawBaseUrl(env, packageRepository) : '',
