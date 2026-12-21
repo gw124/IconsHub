@@ -5,7 +5,7 @@
  *       push 自动触发原有 build.yml 重新构建并部署到 Web 分支，全程不需要到 GitHub 网页操作。
  * 功能：
  *   - 上传图标：public/icon/<分类>/<文件>（单批最多 20 个，同名自动追加 -2/-3），提交后自动扫描 db.json 并发布；
- *   - 图标管理：按分类查看现有图标，勾选后批量删除（Git tree 中 sha 置 null，可在历史中恢复）；
+ *   - 图标管理：按分类查看现有图标，可重命名（同一提交复制 blob 到新路径并删除旧路径）、勾选后批量删除（Git tree 中 sha 置 null，可在历史中恢复）；
  *   - 站点设置：标题/描述、页脚、版权起始年份、默认复制线路与 CDN 地址；
  *   - 字体：四个区域在线/自定义字体；页脚：第二行社交链接。
  */
@@ -14,10 +14,11 @@ import {
   fetchGitHubUser,
   getBranchSnapshot,
   readRepositoryFile,
+  readRepositoryBlobBase64,
   publishCommit,
   encodeBase64Utf8,
   findPublishRun,
-} from './lib/github.mjs?v=8c044a1fb2a3';
+} from './lib/github.mjs?v=a6b25bcc8410';
 import {
   MAX_UPLOAD_FILES,
   MAX_UPLOAD_BYTES,
@@ -27,8 +28,9 @@ import {
   sanitizeIconCategory,
   sanitizeIconFileName,
   uniqueIconUploadPath,
+  renamedIconPath,
   listIconCategoriesFromTree,
-} from './lib/icons.mjs?v=77fcc2612fc5';
+} from './lib/icons.mjs?v=58e06755cab3';
 import {
   CATEGORY_TITLES_PATH,
   parseCategoryTitles,
@@ -111,6 +113,8 @@ const state = {
   fontsDraft: defaultSiteFonts(),
   iconData: null,
   iconTargetIndex: null,
+  renameTargetPath: null,
+  libraryOpenCategories: new Set(),
   activeTab: 'upload',
 };
 
@@ -243,7 +247,7 @@ function logout(message = '') {
   state.tree = []; state.categories = []; state.queue = []; state.lastUploaded = null;
   state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
   state.categoryHiddenSaved = []; state.categoryVisibilityBaseline = '';
-  state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null;
+  state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null; state.libraryOpenCategories.clear();
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
   const picker = $('icon-picker'); if (picker) picker.hidden = true;
@@ -388,6 +392,7 @@ async function loadWorkspace(preferredCategory = null) {
   state.categorySerializedBaseline = serializeCategoryTitles(savedCategoryTitles);
   state.categoryDraftDirty = false;
   state.draggingCategory = null;
+  state.renameTargetPath = null;
   state.configText = configText;
   state.config = config;
 
@@ -916,6 +921,7 @@ function updateActionButtons() {
   });
   document.querySelectorAll('#category-order-list .order-drag-handle').forEach((handle) => { handle.draggable = !state.busy; });
   document.querySelectorAll('.queue-remove').forEach((button) => { button.disabled = state.busy; });
+  document.querySelectorAll('.media-rename-btn, .media-rename-save, .media-rename-cancel, .media-rename-input').forEach((control) => { control.disabled = state.busy; });
   const deleteBtn = $('delete-btn');
   if (deleteBtn) {
     const checked = document.querySelectorAll('#icon-library .delete-check:checked');
@@ -949,7 +955,7 @@ function updateSelectionUI() {
   if (summary) summary.textContent = boxes.length ? `已选 ${selected.length} / ${boxes.length} 项` : '暂无可管理的图标';
 }
 
-/* ------------------------------------------------------------------ 图标管理（查看 / 批量删除） */
+/* ------------------------------------------------------------------ 图标管理（查看 / 重命名 / 批量删除） */
 
 function renderLibrary() {
   const host = $('icon-library');
@@ -962,6 +968,12 @@ function renderLibrary() {
   for (const category of state.categories) {
     const details = document.createElement('details');
     details.dataset.libraryCategory = category.name;
+    // 重命名 / 提交后重新渲染时保留用户已展开的分类，避免正在编辑的行被折叠隐藏
+    details.open = state.libraryOpenCategories.has(category.name);
+    details.addEventListener('toggle', () => {
+      if (details.open) state.libraryOpenCategories.add(category.name);
+      else state.libraryOpenCategories.delete(category.name);
+    });
     const summary = el('summary', 'album-summary');
     const summaryLeft = el('div', 'album-summary-main');
     summaryLeft.appendChild(el('strong', 'album-summary-name', categoryDisplayTitle(category.name)));
@@ -971,18 +983,49 @@ function renderLibrary() {
     const list = el('ul', 'media-list');
     for (const file of category.files) {
       const item = el('li', 'media-item');
-      const row = el('div', 'media-row');
-      const label = el('label', 'media-check-label');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox'; checkbox.className = 'delete-check'; checkbox.value = file.path;
-      checkbox.dataset.size = String(file.size || 0);
-      checkbox.setAttribute('aria-label', `选择 ${category.name}/${file.name}`);
-      checkbox.addEventListener('change', updateActionButtons);
-      label.appendChild(checkbox);
-      label.appendChild(el('span', 'badge', file.kind.toUpperCase()));
-      label.appendChild(el('span', 'media-name', file.name));
-      label.appendChild(el('span', 'media-size', formatBytes(file.size || 0)));
-      row.appendChild(label);
+      const editing = state.renameTargetPath === file.path;
+      const row = el('div', `media-row${editing ? ' is-renaming' : ''}`);
+      if (!editing) {
+        const label = el('label', 'media-check-label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox'; checkbox.className = 'delete-check'; checkbox.value = file.path;
+        checkbox.dataset.size = String(file.size || 0);
+        checkbox.setAttribute('aria-label', `选择 ${category.name}/${file.name}`);
+        checkbox.addEventListener('change', updateActionButtons);
+        label.appendChild(checkbox);
+        label.appendChild(el('span', 'badge', file.kind.toUpperCase()));
+        label.appendChild(el('span', 'media-name', file.name));
+        label.appendChild(el('span', 'media-size', formatBytes(file.size || 0)));
+        row.appendChild(label);
+        const renameButton = el('button', 'media-rename-btn', '重命名');
+        renameButton.type = 'button'; renameButton.disabled = state.busy;
+        renameButton.title = `重命名 ${file.name}`; renameButton.setAttribute('aria-label', `重命名 ${file.name}`);
+        renameButton.addEventListener('click', () => { state.renameTargetPath = file.path; renderLibrary(); });
+        row.appendChild(renameButton);
+      } else {
+        const label = el('div', 'media-check-label media-rename-label');
+        label.appendChild(el('span', 'badge', file.kind.toUpperCase()));
+        const input = document.createElement('input');
+        input.type = 'text'; input.className = 'media-rename-input'; input.value = file.name; input.maxLength = 220;
+        input.autocomplete = 'off'; input.spellcheck = false; input.disabled = state.busy;
+        input.setAttribute('aria-label', `输入 ${file.name} 的新文件名`);
+        label.appendChild(input);
+        label.appendChild(el('span', 'media-size', formatBytes(file.size || 0)));
+        row.appendChild(label);
+        const actions = el('div', 'media-rename-actions');
+        const save = el('button', 'media-rename-save', '保存'); save.type = 'button'; save.disabled = state.busy;
+        const cancel = el('button', 'media-rename-cancel', '取消'); cancel.type = 'button'; cancel.disabled = state.busy;
+        const submit = () => { if (!state.busy) void handleRename(category, file, input.value); };
+        save.addEventListener('click', submit);
+        cancel.addEventListener('click', () => { state.renameTargetPath = null; renderLibrary(); });
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); submit(); }
+          else if (event.key === 'Escape') { event.preventDefault(); state.renameTargetPath = null; renderLibrary(); }
+        });
+        actions.append(save, cancel);
+        row.appendChild(actions);
+        queueMicrotask(() => { input.focus(); input.select(); });
+      }
       item.appendChild(row);
       list.appendChild(item);
     }
@@ -1147,6 +1190,40 @@ async function handleUpload() {
     void watchPublish(result.commitSha, '图标上传成功并已发布上线', 'upload');
   } catch (error) {
     explainFailure(error, progress);
+  } finally { setBusy(false); }
+}
+
+/* ------------------------------------------------------------------ 重命名图标（复制原 blob 到新路径，同一次提交删除旧路径） */
+
+async function handleRename(category, file, rawNewName) {
+  if (state.busy) return;
+  showBanner('');
+  let renamed;
+  try {
+    const existing = state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
+    renamed = renamedIconPath(category.name, file.name, rawNewName, existing);
+  } catch (error) { showBanner(errorMessage(error), 'error'); return; }
+  if (!renamed || renamed.path === file.path) return;
+  if (!file.sha) { showBanner('缺少图标内容标识，请刷新内容后重试', 'error'); return; }
+  if (!window.confirm(`确定将“${file.name}”重命名为“${renamed.name}”吗？\n\n图标内容与所在分类不变，旧链接会失效并改为新文件名；提交后自动重新构建发布。`)) return;
+  let token;
+  try { token = await getValidToken(); } catch (error) { explainFailure(error); return; }
+  setBusy(true);
+  try {
+    const base64 = await readRepositoryBlobBase64(token, REPO.owner, REPO.name, file.sha);
+    const result = await publishCommit({
+      token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch,
+      message: `Rename ${file.name} to ${renamed.name} via IconsHub admin`,
+      files: [{ path: renamed.path, base64 }], deletions: [file.path],
+      onProgress: (event) => setPublishStatus('publishing', event.text),
+    });
+    state.renameTargetPath = null;
+    showBanner(`已将“${file.name}”重命名为“${renamed.name}”并提交 ${result.commitSha.slice(0, 7)}，正在自动重新发布。`, 'ok');
+    await loadWorkspace();
+    void watchPublish(result.commitSha, '图标重命名成功并已发布上线');
+  } catch (error) {
+    explainFailure(error);
+    renderLibrary();
   } finally { setBusy(false); }
 }
 

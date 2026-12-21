@@ -671,3 +671,22 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .queue-category-select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 .queue-category-select:disabled { opacity: 0.55; cursor: not-allowed; }
 .queue-category-select.is-pending { border-color: #f0c36b; background: #fff4dc; color: #8a5300; }
+
+/* 图标管理：逐项重命名（原地编辑文件名） */
+.media-row { gap: 0.35rem; }
+.media-rename-btn { flex: none; padding: 0.15rem 0.42rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #35689b; font: inherit; font-size: 0.74rem; font-weight: 600; line-height: 1.45; white-space: nowrap; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.media-rename-btn:hover:not(:disabled) { background: #eaf3fe; border-color: #c7ddf6; color: #1f5b9b; }
+.media-rename-btn:focus-visible, .media-rename-save:focus-visible, .media-rename-cancel:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.media-rename-btn:disabled, .media-rename-save:disabled, .media-rename-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
+.media-row.is-renaming { padding: 0.28rem 0.34rem; border: 1px solid #bcd8f7; border-radius: 9px; background: #f1f8ff; }
+.media-rename-label { gap: 0.38rem; cursor: default; }
+.media-rename-label .badge { flex: none; }
+.media-rename-input { flex: 1; min-width: 0; padding: 0.26rem 0.44rem; border: 1px solid #79aeea; border-radius: 6px; outline: 0; background: #fff; color: #173958; font: inherit; font-size: 0.81rem; line-height: 1.45; }
+.media-rename-input:focus { border-color: #2f7de1; box-shadow: 0 0 0 3px rgba(47, 125, 225, 0.14); }
+.media-rename-actions { flex: none; display: flex; align-items: center; gap: 0.22rem; }
+.media-rename-save, .media-rename-cancel { padding: 0.2rem 0.46rem; border-radius: 6px; font: inherit; font-size: 0.74rem; font-weight: 650; line-height: 1.45; white-space: nowrap; cursor: pointer; }
+.media-rename-save { border: 1px solid #2f7de1; background: #2f7de1; color: #fff; }
+.media-rename-save:hover:not(:disabled) { background: #2169ca; border-color: #2169ca; }
+.media-rename-cancel { border: 1px solid #d5e0ec; background: #fff; color: #4e657d; }
+.media-rename-cancel:hover:not(:disabled) { background: #eef4fa; color: #243f5a; }
+@media (max-width: 700px) { .media-row.is-renaming { flex-wrap: wrap; } .media-rename-actions { width: 100%; justify-content: flex-end; } }

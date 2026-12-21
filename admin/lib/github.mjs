@@ -139,6 +139,14 @@ export async function readRepositoryFile(token, owner, repo, path, ref, opts = {
   return decodeBase64Utf8(data.content);
 }
 
+/** 按 Git blob SHA 读取任意二进制文件，返回不含换行的 base64（重命名图标时原样复制内容）。 */
+export async function readRepositoryBlobBase64(token, owner, repo, sha, opts = {}) {
+  if (typeof sha !== 'string' || !/^[a-f0-9]{40,64}$/i.test(sha)) throw new GitHubApiError('文件内容标识无效');
+  const data = await githubRequest(token, 'GET', `/repos/${owner}/${repo}/git/blobs/${sha}`, opts);
+  if (!data || data.encoding !== 'base64' || typeof data.content !== 'string') throw new GitHubApiError('无法读取图标原始内容');
+  return data.content.replace(/\s+/g, '');
+}
+
 /**
  * 通过 Git Data API 一次提交多个新增文件，并可同时删除已有文件。
  * 用于：config.yml 设置保存、图标上传（public/icon/<分类>/<文件>）、图标批量删除。
