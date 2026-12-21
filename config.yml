@@ -32,7 +32,6 @@ footer-social:
       enabled: false
 cdn:
   defaultMode: direct
-  enabled: false
 fonts:
   header:
     fontA: Noto Sans SC
