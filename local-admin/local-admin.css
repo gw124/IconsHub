@@ -49,7 +49,17 @@ input[type=text]:focus,input[type=password]:focus,select:focus { border-color:#7
 .upload-icon { width:42px; height:42px; display:grid; place-items:center; border:1px solid #d5e4f5; border-radius:12px; color:#2563eb; background:#fff; box-shadow:0 4px 12px rgba(37,99,235,.1); }
 .upload-icon svg { width:23px; height:23px; }
 .queue { list-style:none; margin:.75rem 0 0; padding:0; display:flex; flex-direction:column; gap:.4rem; }
-.queue li { display:flex; align-items:center; gap:.5rem; padding:.46rem .62rem; border:1px solid #e0eaf4; border-radius:10px; background:#f8fafd; font-size:.82rem; }
+.queue li { display:flex; align-items:flex-start; gap:.5rem; padding:.5rem .62rem; border:1px solid #e0eaf4; border-radius:10px; background:#f8fafd; font-size:.82rem; }
+.queue .kind { margin-top:.06rem; }
+.queue-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:.2rem; }
+.queue-title { display:flex; align-items:center; gap:.5rem; min-width:0; }
+.queue-path { display:flex; align-items:baseline; flex-wrap:wrap; gap:.12rem .28rem; font-size:.74rem; line-height:1.5; color:#43617f; }
+.queue-path-label { flex:none; font-weight:650; color:#56718d; }
+.queue-path code { padding:.03rem .32rem; border-radius:5px; background:#eaf2fb; color:#245b96; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.73rem; overflow-wrap:anywhere; user-select:all; }
+.queue-path.pending code { background:#fff4dc; color:#8a5300; }
+.queue .queue-result { flex-direction:column; align-items:stretch; gap:.3rem; border-color:#bfe8d2; background:#f1fbf6; }
+.queue-result strong { color:#12613e; font-size:.8rem; }
+.queue-result code { padding:.1rem .4rem; border-radius:5px; background:rgba(21,128,61,.08); color:#165e40; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.75rem; overflow-wrap:anywhere; user-select:all; }
 .queue .kind { flex:none; padding:.04rem .4rem; border-radius:6px; background:#e8f1fc; color:#285e9d; font-size:.68rem; font-weight:700; text-transform:uppercase; }
 .queue .qname { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .queue .qsize { color:var(--muted); font-size:.75rem; }
