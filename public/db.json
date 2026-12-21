@@ -879,6 +879,11 @@
   ],
   "Uncategorized": [
     {
+      "name": "Calibreweb",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Esxi",
       "type": "png",
       "ext": ".png"
