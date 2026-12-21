@@ -101,6 +101,7 @@ export function formFromSiteConfig(config) {
   const footer = isPlainObject(config.footer) ? config.footer : {};
   const copyright = isPlainObject(config.copyright) ? config.copyright : {};
   const cdn = isPlainObject(config.cdn) ? config.cdn : {};
+  const githubRaw = isPlainObject(config.githubRaw) ? config.githubRaw : {};
   // 界面只填写起始年份；兼容旧配置的 startDate（可带月日）或 startYear
   const copyrightSource = String(copyright.startDate ?? copyright.startYear ?? '').trim();
   const copyrightYear = copyrightSource.match(/^(\d{4})/);
@@ -118,6 +119,7 @@ export function formFromSiteConfig(config) {
     cdnEnabled: cdn.enabled !== false,
     cdnDefaultMode: COPY_MODES.includes(cdn.defaultMode) ? cdn.defaultMode : DEFAULT_COPY_MODE,
     cdnBaseUrl,
+    githubEnabled: githubRaw.enabled !== false,
     footerSocial: footerSocialFromConfig(config),
     fonts: siteFontsFromConfig(config),
   };
@@ -125,7 +127,7 @@ export function formFromSiteConfig(config) {
 
 /**
  * 把后台表单合并回原始配置，保留 deployment 等未编辑字段。
- * form: { title, description, favicon, footer, footerLink, startYear, cdnEnabled, cdnDefaultMode, cdnBaseUrl, footerSocial, fonts }
+ * form: { title, description, favicon, footer, footerLink, startYear, cdnEnabled, cdnDefaultMode, cdnBaseUrl, githubEnabled, footerSocial, fonts }
  */
 export function applySiteSettings(original, form) {
   if (!isPlainObject(original)) throw new Error('原始配置无效');
@@ -171,6 +173,14 @@ export function applySiteSettings(original, form) {
   const cdnBaseUrl = validateCdnBaseUrl(form.cdnBaseUrl ?? '');
   if (cdnBaseUrl) cdn.baseUrl = cdnBaseUrl; else delete cdn.baseUrl;
   next.cdn = cdn;
+
+  // GitHub Raw 独立开关：默认启用不写冗余字段；关闭才落盘 githubRaw.enabled:false，并保留该对象内其它未知字段
+  if (form.githubEnabled !== undefined) {
+    if (typeof form.githubEnabled !== 'boolean') throw new Error('GitHub Raw 开关必须是布尔值');
+    const githubRaw = isPlainObject(next.githubRaw) ? { ...next.githubRaw } : {};
+    if (form.githubEnabled) delete githubRaw.enabled; else githubRaw.enabled = false;
+    if (Object.keys(githubRaw).length) next.githubRaw = githubRaw; else delete next.githubRaw;
+  }
 
   if (form.footerSocial !== undefined) next['footer-social'] = validateFooterSocial(form.footerSocial);
   if (form.fonts !== undefined) next.fonts = validateSiteFonts(form.fonts);

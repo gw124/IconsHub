@@ -51,7 +51,7 @@ import {
   applySiteSettings,
   parseSiteConfig,
   serializeSiteConfig,
-} from './lib/settings.mjs?v=aecd73b57fbe';
+} from './lib/settings.mjs?v=72958dfec0f6';
 import {
   MAX_FOOTER_LINKS,
   defaultFooterSocial,
@@ -639,6 +639,7 @@ function fillSettingsForm() {
   $('setting-footer-link').value = form.footerLink;
   $('setting-start-date').value = form.startYear;
   $('setting-cdn-enabled').checked = form.cdnEnabled !== false;
+  $('setting-github-enabled').checked = form.githubEnabled !== false;
   $('setting-cdn-mode').value = form.cdnDefaultMode;
   $('setting-cdn-base').value = form.cdnBaseUrl;
   syncCdnControls();
@@ -650,23 +651,29 @@ function fillSettingsForm() {
   renderFooterEditor();
 }
 
-/** CDN 总开关：关闭时默认线路强制为直连，线路下拉与基地址置灰；保存时写入 cdn.enabled=false。 */
+/** 线路开关联动：CDN 与 GitHub Raw 各自独立；关闭某条线路时禁用对应默认选项，原默认值回退直连。 */
 function syncCdnControls() {
   const toggle = $('setting-cdn-enabled');
+  const githubToggle = $('setting-github-enabled');
   const mode = $('setting-cdn-mode');
   const base = $('setting-cdn-base');
   const pill = $('cdn-state-pill');
+  const githubPill = $('github-state-pill');
   const block = $('cdn-settings-block');
   if (!toggle || !mode || !base) return;
   const enabled = toggle.checked;
-  // GitHub Raw 独立于 CDN：关闭 CDN 时 CDN 选项不可选，若原来默认 CDN 则回退直连；GitHub 默认值保持不变。
-  if (!enabled && mode.value === 'cdn') mode.value = 'direct';
+  const githubEnabled = githubToggle ? githubToggle.checked : true;
   const cdnOption = mode.querySelector('option[value="cdn"]');
+  const githubOption = mode.querySelector('option[value="github"]');
   if (cdnOption) cdnOption.disabled = !enabled;
+  if (githubOption) githubOption.disabled = !githubEnabled;
+  if (!enabled && mode.value === 'cdn') mode.value = 'direct';
+  if (!githubEnabled && mode.value === 'github') mode.value = 'direct';
   mode.disabled = state.busy;
   base.disabled = state.busy || !enabled;
   if (block) block.classList.toggle('is-disabled', !enabled);
-  if (pill) { pill.textContent = enabled ? 'CDN 已启用' : '仅直连 / GitHub · CDN 已关闭'; pill.classList.toggle('is-off', !enabled); }
+  if (pill) { pill.textContent = enabled ? 'CDN 已启用' : 'CDN 已关闭'; pill.classList.toggle('is-off', !enabled); }
+  if (githubPill) { githubPill.textContent = githubEnabled ? 'GitHub Raw 已启用' : 'GitHub Raw 已关闭'; githubPill.classList.toggle('is-off', !githubEnabled); }
 }
 
 /* ------------------------------ 在线字体编辑器（照搬 Gallery / HomePage FontRegionEditor） ------------------------------ */
@@ -1336,8 +1343,9 @@ function collectSettingsForm() {
     footerLink: $('setting-footer-link').value,
     startYear: $('setting-start-date').value.trim(),
     cdnEnabled: $('setting-cdn-enabled').checked,
-    cdnDefaultMode: $('setting-cdn-mode').value === 'github' ? 'github' : ($('setting-cdn-enabled').checked ? $('setting-cdn-mode').value : 'direct'),
+    cdnDefaultMode: (() => { const chosen = $('setting-cdn-mode').value; if (chosen === 'github' && $('setting-github-enabled').checked) return 'github'; if (chosen === 'cdn' && $('setting-cdn-enabled').checked) return 'cdn'; return 'direct'; })(),
     cdnBaseUrl: $('setting-cdn-base').value,
+    githubEnabled: $('setting-github-enabled').checked,
     footerSocial: {
       secondLineEnabled: $('footer-second-line-enabled').checked,
       links: cloneFooterLinks(state.footerDraft ? state.footerDraft.links : []),
@@ -1420,6 +1428,7 @@ function bindEvents() {
   $('logout-btn').addEventListener('click', () => { logout(); window.location.assign(new URL('../', window.location.href).href); });
   $('settings-form').addEventListener('submit', handleSaveSettings);
   $('setting-cdn-enabled').addEventListener('change', syncCdnControls);
+  $('setting-github-enabled').addEventListener('change', syncCdnControls);
 
   // 分类管理：新增分类 / 恢复已保存顺序（排序按钮与拖拽事件在 renderCategoryManager 中绑定）
   $('add-category-btn').addEventListener('click', handleAddCategory);
