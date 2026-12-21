@@ -995,7 +995,7 @@ function renderLibrary() {
     details.dataset.libraryCategory = category.name;
     const summary = el('summary', 'album-summary');
     const summaryLeft = el('div', 'album-summary-main');
-    summaryLeft.appendChild(el('strong', 'album-summary-name', category.name));
+    summaryLeft.appendChild(el('strong', 'album-summary-name', categoryDisplayTitle(category.name)));
     summaryLeft.appendChild(el('span', 'album-summary-count', `${category.count} 项`));
     summary.appendChild(summaryLeft);
     details.appendChild(summary);
@@ -1025,20 +1025,24 @@ function renderLibrary() {
 
 /* ------------------------------------------------------------------ 上传队列与图标上传 */
 
-/** 当前队列将要上传到的分类显示标题（与下拉框、首页标题一致；新分类在输入时实时更新）。 */
-function queueCategoryLabel() {
-  const selected = $('category-select').value;
-  if (selected !== '__new__') return selected ? categoryDisplayTitle(selected) : '';
+/** 解析上方“新建分类”的名称/标题输入，供队列中所有选择“新建分类”的文件共用。 */
+function resolveNewQueueCategory() {
   const titleInput = $('new-category-title').value.trim();
   let rawFolder = $('new-category-name').value;
   if (!rawFolder.trim()) rawFolder = deriveCategoryFolderFromTitle(titleInput);
-  try {
-    let category = sanitizeIconCategory(rawFolder);
-    const existingName = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
-    if (existingName) return categoryDisplayTitle(existingName);
-    if (titleInput) category = validateCategoryTitle(titleInput, '新分类显示标题');
-    return category;
-  } catch { return ''; }
+  let category = sanitizeIconCategory(rawFolder);
+  const desiredTitle = titleInput ? validateCategoryTitle(titleInput, '新分类显示标题') : '';
+  const existingName = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
+  if (existingName) {
+    category = existingName;
+    const registered = state.categorySavedEntries.find((entry) => entry.name === existingName);
+    if (registered) {
+      if (desiredTitle && desiredTitle !== registered.title) throw new Error(`分类“${existingName}”已存在。请直接在文件分类中选择；如需修改显示标题，请到「分类管理」编辑。`);
+      return { category: existingName, title: registered.title, desiredTitle: '', needsRegistration: false };
+    }
+    return { category: existingName, title: desiredTitle || existingName, desiredTitle, needsRegistration: true };
+  }
+  return { category, title: desiredTitle || category, desiredTitle, needsRegistration: true };
 }
 
 function renderQueue() {
@@ -1049,16 +1053,21 @@ function renderQueue() {
     if (state.lastUploaded) {
       const result = el('div', 'queue-result');
       result.appendChild(el('strong', 'queue-result-title', `本次已上传到 GitHub（${state.lastUploaded.count} 个文件）`));
-      const line = el('div', 'queue-category');
-      line.appendChild(el('span', 'queue-category-label', '上传分类：'));
-      line.appendChild(el('strong', 'queue-category-value', state.lastUploaded.title));
-      result.appendChild(line);
+      for (const group of state.lastUploaded.categories) {
+        const line = el('div', 'queue-category');
+        line.appendChild(el('span', 'queue-category-label', '上传分类：'));
+        line.appendChild(el('strong', 'queue-category-value', `${group.title}（${group.count} 个）`));
+        result.appendChild(line);
+      }
       host.appendChild(result);
     }
     updateActionButtons();
     return;
   }
-  const categoryLabel = queueCategoryLabel();
+  let newCategoryValid = true; let newCategoryOptionLabel = '';
+  if (state.queue.some((item) => item.category === '__new__')) {
+    try { newCategoryOptionLabel = resolveNewQueueCategory().title; } catch { newCategoryValid = false; }
+  }
   state.queue.forEach((item, index) => {
     const row = el('div', 'queue-item');
     row.appendChild(el('span', 'badge', item.kind.toUpperCase()));
@@ -1069,7 +1078,26 @@ function renderQueue() {
     main.appendChild(line);
     const destination = el('div', 'queue-category');
     destination.appendChild(el('span', 'queue-category-label', '上传分类：'));
-    destination.appendChild(el('strong', `queue-category-value${categoryLabel ? '' : ' is-pending'}`, categoryLabel || '请先选择分类或填写有效的新分类名称'));
+    const select = document.createElement('select');
+    select.className = `queue-category-select${item.category === '__new__' && !newCategoryValid ? ' is-pending' : ''}`;
+    select.setAttribute('aria-label', `${item.safeName} 的上传分类`);
+    select.disabled = state.busy;
+    for (const name of state.categorySavedNames) {
+      const option = document.createElement('option'); option.value = name; option.textContent = categoryDisplayTitle(name); select.appendChild(option);
+    }
+    const newOption = document.createElement('option'); newOption.value = '__new__'; newOption.textContent = newCategoryOptionLabel ? `＋ 新建分类：${newCategoryOptionLabel}` : '＋ 新建分类（使用上方填写）'; select.appendChild(newOption);
+    if (![...select.options].some((option) => option.value === item.category)) item.category = state.categorySavedNames[0] || '__new__';
+    select.value = item.category;
+    select.title = item.category === '__new__' && !newCategoryValid ? '请在上方填写有效的新分类名称/文件夹名' : `上传到：${select.options[select.selectedIndex].textContent}`;
+    select.addEventListener('change', () => {
+      item.category = select.value;
+      if (item.category === '__new__' && $('category-select').value !== '__new__') {
+        $('category-select').value = '__new__';
+        $('new-category-row').hidden = false;
+      }
+      renderQueue();
+    });
+    destination.appendChild(select);
     main.appendChild(destination);
     row.appendChild(main);
     const remove = el('button', 'queue-remove', '✕');
@@ -1102,7 +1130,7 @@ function addFiles(fileList) {
     if (sizeProblem) { problems.push(sizeProblem); continue; }
     const queuedBytes = state.queue.reduce((sum, item) => sum + item.size, 0);
     if (queuedBytes + file.size > MAX_UPLOAD_BYTES) { problems.push(`本批总大小不能超过 ${formatBytes(MAX_UPLOAD_BYTES)}，已忽略 ${file.name}`); continue; }
-    state.queue.push({ file, originalName: file.name, safeName, kind: iconKind(safeName), size: file.size });
+    state.queue.push({ file, originalName: file.name, safeName, kind: iconKind(safeName), size: file.size, category: $('category-select').value || '__new__' });
   }
   if (state.queue.length) state.lastUploaded = null;
   renderQueue();
@@ -1128,75 +1156,67 @@ async function handleUpload() {
   const progress = $('upload-progress');
   progress.textContent = '';
   showBanner('');
-  let token; let category; let registeredTitle = ''; let newCategoryTitlesText = null;
+  let token; let newCategory = null; let newCategoryTitlesText = null;
   state.lastUploaded = null;
   try {
     token = await getValidToken();
-    const selected = $('category-select').value;
-    if (selected === '__new__') {
-      const titleInput = $('new-category-title').value;
-      let rawFolder = $('new-category-name').value;
-      // 文件夹名留空时仍可按显示标题自动提取；用户手动填写时尊重手动值
-      if (!rawFolder.trim()) rawFolder = deriveCategoryFolderFromTitle(titleInput);
-      category = sanitizeIconCategory(rawFolder);
-      const desiredTitle = titleInput.trim() ? validateCategoryTitle(titleInput, '新分类显示标题') : '';
-      // 与已保存的登记分类 / 现有文件夹仅大小写不同时复用已有名称，避免重复目录或丢失自定义标题
-      const existingName = state.categorySavedNames.find((name) => name.toLowerCase() === category.toLowerCase());
-      if (existingName) {
-        category = existingName;
-        const isRegistered = state.categorySavedEntries.some((entry) => entry.name === existingName);
-        if (isRegistered) {
-          if (desiredTitle && desiredTitle !== categoryDisplayTitle(existingName)) {
-            throw new Error(`分类“${existingName}”已存在。请直接从下拉框选择；如需修改显示标题，请到「分类管理」编辑。`);
-          }
-        } else {
-          // 仓库里已有图标文件夹但尚未登记显示标题：本次上传顺带登记
-          const added = addCategoryEntry(state.categorySavedEntries, existingName, desiredTitle);
-          newCategoryTitlesText = serializeCategoryTitles(added.entries);
-          registeredTitle = added.entry.title;
-        }
-      } else {
-        // 全新分类：本次上传原子提交图标 + category-titles.json 登记，显示标题与真实文件夹名互不影响
-        const added = addCategoryEntry(state.categorySavedEntries, category, desiredTitle);
-        newCategoryTitlesText = serializeCategoryTitles(added.entries);
-        registeredTitle = added.entry.title;
-      }
-    } else {
-      category = String(selected);
-    }
-    if (!category || category === '__new__') throw new Error('请选择分类或填写新分类名称');
     if (!state.queue.length) throw new Error('请先选择要上传的图标文件');
+    const needsNewCategory = state.queue.some((item) => item.category === '__new__');
+    if (needsNewCategory) {
+      const resolved = resolveNewQueueCategory();
+      if (resolved.needsRegistration) {
+        // 新分类 / 尚未登记标题的现有目录：与图标在同一次提交中写入 category-titles.json
+        const added = addCategoryEntry(state.categorySavedEntries, resolved.category, resolved.desiredTitle);
+        newCategoryTitlesText = serializeCategoryTitles(added.entries);
+        newCategory = { category: added.entry.name, title: added.entry.title };
+      } else {
+        newCategory = { category: resolved.category, title: resolved.title };
+      }
+    }
+    for (const item of state.queue) {
+      if (item.category !== '__new__' && !state.categorySavedNames.includes(item.category)) throw new Error(`文件 ${item.safeName} 的上传分类无效，请重新选择`);
+    }
   } catch (error) { explainFailure(error, progress); return; }
 
   setBusy(true);
   try {
     const existing = new Set(state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path));
     const files = [];
+    const categoryTotals = new Map();
     for (let i = 0; i < state.queue.length; i++) {
       const item = state.queue[i];
+      const target = item.category === '__new__' ? newCategory : { category: item.category, title: categoryDisplayTitle(item.category) };
+      if (!target || !target.category) throw new Error(`文件 ${item.safeName} 的上传分类无效`);
       const safeName = sanitizeIconFileName(item.safeName);
-      const unique = uniqueIconUploadPath(category, safeName, existing);
+      const unique = uniqueIconUploadPath(target.category, safeName, existing);
       existing.add(unique.path);
-      progress.textContent = `读取本地文件 ${i + 1}/${state.queue.length}：${unique.name}`;
+      progress.textContent = `读取本地文件 ${i + 1}/${state.queue.length}：${unique.name} → ${target.title}`;
       const base64 = await fileToBase64(item.file);
       files.push({ path: unique.path, base64 });
+      const stat = categoryTotals.get(target.category) || { name: target.category, title: target.title, count: 0 };
+      stat.count += 1; categoryTotals.set(target.category, stat);
     }
     const iconCount = files.length;
+    const categories = Array.from(categoryTotals.values());
     // 新分类登记作为同一次 Git tree / commit 的附加文件（20 个图标 + 1 个元数据文件在允许上限内）
     if (newCategoryTitlesText !== null) files.push({ path: CATEGORY_TITLES_PATH, base64: encodeBase64Utf8(newCategoryTitlesText) });
     progress.textContent = '正在上传到 GitHub…';
-    const message = `Upload ${iconCount} icon${iconCount > 1 ? 's' : ''} to ${category} via IconsHub admin`;
+    const categoryKeys = categories.map((group) => group.name);
+    const message = categoryKeys.length === 1
+      ? `Upload ${iconCount} icon${iconCount > 1 ? 's' : ''} to ${categoryKeys[0]} via IconsHub admin`
+      : `Upload ${iconCount} icons to ${categoryKeys.join(', ')} via IconsHub admin`;
     const result = await publishCommit({
       token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch, message, files,
       onProgress: (event) => { progress.textContent = event.text; },
     });
     state.queue = [];
-    state.lastUploaded = { count: iconCount, title: registeredTitle || categoryDisplayTitle(category) };
+    state.lastUploaded = { count: iconCount, categories };
     renderQueue();
     resetNewCategoryInputs();
     progress.textContent = `✅ 已提交 ${result.commitSha.slice(0, 7)}，等待自动发布`;
-    showBanner(`已把 ${iconCount} 个图标提交到 ${REPO.branch} 分支的 ${category}/，正在自动构建发布。${registeredTitle ? `同时登记显示标题“${registeredTitle}”，前台仍按新标题显示，实际目录与链接路径为 ${category}/。` : ''}`, 'ok');
-    await loadWorkspace(category);
+    const categorySummary = categories.map((group) => `${group.title}（${group.count} 个）`).join('、');
+    showBanner(`已把 ${iconCount} 个图标提交到 ${REPO.branch} 分支，上传分类：${categorySummary}，正在自动构建发布。${newCategory && newCategoryTitlesText !== null ? `同时登记显示标题“${newCategory.title}”，实际目录为 ${newCategory.category}/。` : ''}`, 'ok');
+    await loadWorkspace(categoryKeys[0]);
     void watchPublish(result.commitSha, '图标上传成功并已发布上线', 'upload');
   } catch (error) {
     explainFailure(error, progress);
@@ -1408,7 +1428,12 @@ function bindEvents() {
   });
 
   // 上传图标
-  $('category-select').addEventListener('change', syncNewCategoryVisibility);
+  $('category-select').addEventListener('change', (event) => {
+    // 上方下拉框是批量设置：切换后队列中所有文件先统一到该分类，之后每个文件仍可单独修改
+    const value = event.target.value;
+    state.queue.forEach((item) => { item.category = value; });
+    syncNewCategoryVisibility();
+  });
   $('new-category-title').addEventListener('input', () => {
     if (state.busy) return;
     if (!state.newCategoryFolderTouched) $('new-category-name').value = deriveCategoryFolderFromTitle($('new-category-title').value);

@@ -672,3 +672,10 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .cdn-state-pill.is-off { border-color: #f3dba6; background: #fff7e6; color: #8a5300; }
 #cdn-settings-block { transition: opacity 0.18s ease; }
 #cdn-settings-block.is-disabled { opacity: 0.5; }
+
+/* 上传队列：每个文件独立分类下拉框（上方上传分类作为批量设置/新文件默认值） */
+.queue-category-select { min-width: 0; max-width: 100%; padding: 0.18rem 0.5rem; border: 1px solid #c7ddf6; border-radius: 7px; outline: 0; background: #eaf2fb; color: #245b96; font-family: var(--font-global); font-size: 0.76rem; font-weight: 650; line-height: 1.45; cursor: pointer; text-overflow: ellipsis; }
+.queue-category-select:hover:not(:disabled) { border-color: #8bb7ea; background: #e1effd; }
+.queue-category-select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.queue-category-select:disabled { opacity: 0.55; cursor: not-allowed; }
+.queue-category-select.is-pending { border-color: #f0c36b; background: #fff4dc; color: #8a5300; }
