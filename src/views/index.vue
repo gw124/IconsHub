@@ -960,22 +960,27 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   margin: 0;
   padding: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink-3);
   text-decoration: none;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
+/* 登录后设置齿轮与主题按钮紧挨成一组，两者间距仅 2px；未登录时主题按钮单独显示 */
+.toolbar-settings + .theme-toggle {
+  margin-left: -8px;
+}
+
 .toolbar-settings svg,
 .theme-toggle svg {
   flex: none;
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
   transition: transform 0.3s ease;
 }
 
