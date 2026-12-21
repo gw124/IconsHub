@@ -46,11 +46,10 @@
           <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </div>
 
-        <a v-if="showToolbarSettings" href="admin/#site" class="toolbar-settings" data-toolbar-settings title="打开 IconsHub 后台站点设置" aria-label="打开后台站点设置">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-        </a>
-
         <div class="mode-field">
+          <a v-if="showToolbarSettings" href="admin/#site" class="toolbar-settings" data-toolbar-settings title="打开 IconsHub 后台站点设置" aria-label="打开后台站点设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </a>
           <button
             v-if="updateInfo"
             type="button"
@@ -388,7 +387,7 @@ const hasSecondLine = computed(() => config.footerLinks.length > 0 || config.adm
 // 本地 Docker 版无需 GitHub 登录：页脚直接显示 Settings 入口，由本地后台管理 /api/local/；GitHub Pages 保持原登录态逻辑
 const showLogin = computed(() => !config.localMode && config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
 const showAdminTools = computed(() => config.localMode || (config.admin.visible && config.admin.oauthReady && adminLoggedIn.value));
-/** 分类筛选框后的齿轮设置图标：Docker 本地版直接可用；Pages 版要求已登录且通过 GitHub 管理员校验，普通访客完全不渲染。 */
+/** 分类筛选框右侧竖线后的纯齿轮设置图标：Docker 本地版直接可用；Pages 版要求已登录且通过 GitHub 管理员校验，普通访客完全不渲染。 */
 const showToolbarSettings = computed(() => showAdminTools.value && (config.localMode || adminVerified.value));
 
 function formatCategoryTitle(category: string): string {
