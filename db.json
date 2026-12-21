@@ -26,6 +26,11 @@
       "ext": ".png"
     },
     {
+      "name": "2FA",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Alicloud",
       "type": "png",
       "ext": ".png"
@@ -316,6 +321,11 @@
       "ext": ".png"
     },
     {
+      "name": "Paypal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "QQ Music",
       "type": "png",
       "ext": ".png"
@@ -332,6 +342,11 @@
     },
     {
       "name": "Racknerd",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Rss",
       "type": "png",
       "ext": ".png"
     },
@@ -491,6 +506,11 @@
       "ext": ".png"
     },
     {
+      "name": "iQIYI-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "iQIYI",
       "type": "png",
       "ext": ".png"
@@ -569,6 +589,11 @@
     },
     {
       "name": "Frp",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Frpc",
       "type": "png",
       "ext": ".png"
     },
@@ -899,6 +924,11 @@
       "ext": ".png"
     },
     {
+      "name": "Earth",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Fingerprint",
       "type": "png",
       "ext": ".png"
@@ -910,6 +940,11 @@
     },
     {
       "name": "Ipw.cn",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ku",
       "type": "png",
       "ext": ".png"
     },
@@ -955,6 +990,11 @@
     },
     {
       "name": "Ugos-pro",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Zimuku-2",
       "type": "png",
       "ext": ".png"
     },
