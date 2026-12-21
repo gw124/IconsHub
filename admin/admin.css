@@ -292,15 +292,15 @@ input::placeholder { color: #91a1b2; }
 .queue-title { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 .queue-item .queue-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-item .queue-meta { color: var(--muted); white-space: nowrap; font-size: 0.78rem; }
-.queue-path { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.18rem 0.3rem; min-width: 0; font-size: 0.75rem; line-height: 1.5; color: #43617f; }
-.queue-path-label { flex: none; font-weight: 650; color: #56718d; }
-.queue-path code.queue-path-value { padding: 0.04rem 0.34rem; border-radius: 5px; background: #eaf2fb; color: #245b96; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem; overflow-wrap: anywhere; user-select: all; }
-.queue-path.is-pending code.queue-path-value { background: #fff4dc; color: #8a5300; }
+.queue-category { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.18rem 0.3rem; min-width: 0; font-size: 0.76rem; line-height: 1.5; color: #43617f; }
+.queue-category-label { flex: none; font-weight: 600; color: #56718d; }
+.queue-category-value { display: inline-block; padding: 0.04rem 0.4rem; border-radius: 5px; background: #eaf2fb; color: #245b96; font-size: 0.76rem; font-weight: 650; overflow-wrap: anywhere; }
+.queue-category-value.is-pending { background: #fff4dc; color: #8a5300; }
 .queue-remove { flex: none; border: none; background: transparent; color: var(--danger); cursor: pointer; font-size: 0.9rem; padding: 0.1rem 0.25rem; border-radius: 5px; }
 .queue-remove:hover { background: #fdecec; }
-.queue-result { display: flex; flex-direction: column; gap: 0.32rem; padding: 0.62rem 0.7rem; border: 1px solid #bfe8d2; border-radius: 10px; background: #f1fbf6; }
+.queue-result { display: flex; flex-direction: column; gap: 0.34rem; padding: 0.62rem 0.7rem; border: 1px solid #bfe8d2; border-radius: 10px; background: #f1fbf6; }
 .queue-result-title { color: #12613e; font-size: 0.82rem; }
-.queue-result-path { display: block; padding: 0.12rem 0.42rem; border-radius: 5px; background: rgba(21,128,61,0.08); color: #165e40; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; overflow-wrap: anywhere; user-select: all; }
+.queue-result .queue-category-value { background: rgba(21,128,61,0.1); color: #12613e; }
 .badge { display: inline-block; padding: 0.06rem 0.46rem; border-radius: 999px; font-size: 0.7rem; font-weight: 650; background: #e6effa; color: #2f5d92; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin-top: 0.9rem; }
 
