@@ -877,6 +877,16 @@
   ],
   "Personal Assets": [
     {
+      "name": "Wen",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Wen_B",
       "type": "png",
       "ext": ".png"
