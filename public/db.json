@@ -879,6 +879,11 @@
   ],
   "Uncategorized": [
     {
+      "name": "Esxi",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Fingerprint",
       "type": "png",
       "ext": ".png"
@@ -912,6 +917,11 @@
       "name": "Myicon",
       "type": "svg",
       "ext": ".svg"
+    },
+    {
+      "name": "Pve",
+      "type": "png",
+      "ext": ".png"
     },
     {
       "name": "QR_Code",
