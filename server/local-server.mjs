@@ -122,28 +122,33 @@ function readJsonBody(req, limit = MAX_BODY_BYTES) {
 
 function httpError(message, status = 400) { return Object.assign(new Error(message), { status }); }
 
-/** 把一次批量上传写入 /data/icons（全部校验通过才落盘；失败清理已写文件）。 */
+/**
+ * 把一次批量上传写入 /data/icons：每个文件可带独立 category/title（也兼容旧的顶层 category/title + files）。
+ * 所有文件先整体校验，再按分类写入不同目录；任一写入失败会回滚本次已写文件。支持同一批分别进入多个分类。
+ */
 async function saveUpload({ iconsDir, titlesFile, payload }) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.files)) throw httpError('上传内容格式无效');
   const incoming = payload.files;
   if (!incoming.length) throw httpError('请至少选择一个图标文件');
   if (incoming.length > MAX_UPLOAD_FILES) throw httpError(`单次最多上传 ${MAX_UPLOAD_FILES} 个图标`);
-  let category; try { category = sanitizeIconCategory(payload.category); } catch (error) { throw httpError(error.message); }
-  let desiredTitle = typeof payload.title === 'string' ? payload.title.trim() : '';
-  if (desiredTitle) { try { desiredTitle = validateCategoryTitle(desiredTitle, '新分类显示标题'); } catch (error) { throw httpError(error.message); } }
+  const titles = readTitles(titlesFile);
   const actualNames = actualCategoryNames(iconsDir);
-  const actualCanonical = actualNames.find((name) => name.toLowerCase() === category.toLowerCase());
-  if (actualCanonical) category = actualCanonical;
-
-  // 已存在的所有文件路径（含非图标文件）都参与同名判断，避免覆盖本地已有文件
   const existingPaths = new Set();
   for (const name of actualNames) {
     let files = []; try { files = fs.readdirSync(path.join(iconsDir, name), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name); } catch { /* ignore */ }
     for (const file of files) existingPaths.add(`public/icon/${name}/${file}`);
   }
-  let total = 0; const prepared = [];
+  let total = 0; const groups = new Map();
   for (let i = 0; i < incoming.length; i++) {
     const raw = incoming[i]; if (!raw || typeof raw.name !== 'string') throw httpError(`第 ${i + 1} 个文件缺少文件名`);
+    const rawCategory = raw.category !== undefined ? raw.category : payload.category;
+    let category; try { category = sanitizeIconCategory(rawCategory); } catch (error) { throw httpError(error.message); }
+    const savedTitle = titles.find((entry) => entry.name.toLowerCase() === category.toLowerCase());
+    const actualCanonical = actualNames.find((name) => name.toLowerCase() === category.toLowerCase());
+    category = savedTitle ? savedTitle.name : actualCanonical || category;
+    const rawTitle = raw.title !== undefined ? raw.title : payload.title;
+    let desiredTitle = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+    if (desiredTitle) { try { desiredTitle = validateCategoryTitle(desiredTitle, '新分类显示标题'); } catch (error) { throw httpError(error.message); } }
     let safeName; try { safeName = sanitizeIconFileName(raw.name); } catch (error) { throw httpError(error.message); }
     let buffer; try { buffer = decodeBase64File(raw.data); } catch (error) { throw httpError(error.message); }
     const problem = validateIconFile(safeName, buffer.length);
@@ -151,27 +156,42 @@ async function saveUpload({ iconsDir, titlesFile, payload }) {
     total += buffer.length; if (total > MAX_UPLOAD_BYTES) throw httpError(`本批图标总大小不能超过 ${formatBytes(MAX_UPLOAD_BYTES)}`);
     const unique = uniqueIconUploadPath(category, safeName, existingPaths);
     existingPaths.add(unique.path);
-    prepared.push({ filename: path.basename(unique.path), buffer });
+    const filename = path.basename(unique.path);
+    let group = groups.get(category);
+    if (!group) { group = { category, titleInput: desiredTitle, prepared: [] }; groups.set(category, group); }
+    else if (!group.titleInput && desiredTitle) group.titleInput = desiredTitle;
+    else if (group.titleInput && desiredTitle && group.titleInput !== desiredTitle) throw httpError(`同一新分类的显示标题不一致：${category}`);
+    group.prepared.push({ filename, buffer });
   }
 
-  // 分类显示标题：新分类或尚未登记标题的本地分类写回 /data/category-titles.json
-  const titles = readTitles(titlesFile);
-  let entries = titles; let displayTitle = titles.find((e) => e.name === category)?.title || category; let titlesChanged = false;
-  if (!titles.some((entry) => entry.name.toLowerCase() === category.toLowerCase())) {
-    const added = addCategoryEntry(titles, category, desiredTitle);
-    entries = added.entries; category = added.entry.name; displayTitle = added.entry.title; titlesChanged = true;
+  // 登记新分类 / 尚未登记标题的现有本地分类；保持文件中的原顺序
+  let entries = titles; let titlesChanged = false;
+  for (const group of groups.values()) {
+    const saved = entries.find((entry) => entry.name.toLowerCase() === group.category.toLowerCase());
+    if (saved) { group.category = saved.name; group.title = saved.title; continue; }
+    const added = addCategoryEntry(entries, group.category, group.titleInput);
+    entries = added.entries; titlesChanged = true;
+    group.category = added.entry.name; group.title = added.entry.title;
   }
 
-  const dir = path.join(iconsDir, category); fs.mkdirSync(dir, { recursive: true });
   const written = [];
   try {
-    for (const item of prepared) { const target = path.join(dir, item.filename); fs.writeFileSync(target, item.buffer, { flag: 'wx' }); written.push(target); }
+    for (const group of groups.values()) {
+      const dir = path.join(iconsDir, group.category); fs.mkdirSync(dir, { recursive: true });
+      for (const item of group.prepared) { const target = path.join(dir, item.filename); fs.writeFileSync(target, item.buffer, { flag: 'wx' }); written.push(target); }
+    }
     if (titlesChanged) atomicWrite(titlesFile, serializeCategoryTitles(entries));
   } catch (error) {
     for (const target of written) { try { fs.unlinkSync(target); } catch { /* ignore */ } }
     throw error;
   }
-  return { category, title: displayTitle, added: prepared.map((item) => item.filename), totalIcons: listLocalCatalog(iconsDir, titlesFile).totalIcons };
+  const categories = Array.from(groups.values(), (group) => ({ category: group.category, title: group.title, added: group.prepared.map((item) => item.filename) }));
+  const first = categories[0];
+  return {
+    category: first.category, title: first.title,
+    added: categories.length === 1 ? first.added : categories.flatMap((group) => group.added.map((name) => `${group.category}/${name}`)),
+    categories, totalIcons: listLocalCatalog(iconsDir, titlesFile).totalIcons,
+  };
 }
 
 function deleteLocalIcons({ iconsDir, titlesFile, payload }) {

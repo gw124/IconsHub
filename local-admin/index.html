@@ -36,8 +36,9 @@
         <div class="card-head"><div><span class="eyebrow">NEW ICONS</span><h1>新增本地图标</h1></div><span class="chip">单批最多 20 个</span></div>
         <p class="muted">支持 PNG / JPG / JPEG / SVG / WebP / ICO，单个 ≤ 20MB，单批合计 ≤ 100MB；同名自动追加 <code>-2</code>、<code>-3</code>，不覆盖已有图标。</p>
         <div class="field">
-          <label for="category-select">上传到分类</label>
+          <label for="category-select">上传到分类（批量设置）</label>
           <select id="category-select"></select>
+          <small class="muted">切换后先把队列中全部文件设为该分类，并作为后续新加入文件的默认分类；每个文件下方仍可单独选择其它分类，同一批可分别保存到不同本地分类。</small>
         </div>
         <div id="new-category-fields" class="new-category-grid" hidden>
           <div class="field"><label for="new-category-title">新分类名称（显示标题）</label><input id="new-category-title" type="text" maxlength="120" placeholder="例如：Media Server - 媒体服务" autocomplete="off"></div>

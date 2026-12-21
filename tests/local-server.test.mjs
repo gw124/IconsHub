@@ -115,3 +115,33 @@ test('Docker 本地持久化：重启保留新增图标与删除操作，不重�
   assert.deepEqual(Object.keys(db), ['Common', 'Personal Assets', 'Persist']); assert.deepEqual(db.Common, [{ name: 'NewCloud', type: 'svg', ext: '.svg' }], '只增量加入新种子，不复活已删的 Cloud.png'); assert.deepEqual(db.Persist, [{ name: 'Keep', type: 'png', ext: '.png' }]);
   assert.equal(fs.readFileSync(path.join(f.dataDir, 'icons', 'Persist', 'Keep.png'), 'utf8'), 'locally-modified', '已有本地文件即使与种子同名也绝不覆盖');
 });
+
+test('Docker 本地同一批分分类上传：每个文件独立分类，一次写入多个目录并登记各自标题；任一非法则整批不落盘', async (t) => {
+  const f = fixture(); t.after(f.cleanup); const s = await start({ dataDir: f.dataDir, seedDir: f.seedDir, distDir: f.distDir }); t.after(s.close);
+  const res = await postJson(s.base, '/api/local/icons', { files: [
+    { name: 'Router.png', data: PNG.toString('base64'), category: 'Common' },
+    { name: 'Router.png', data: SVG.toString('base64'), category: 'Network Tools', title: 'Network Tools - 网络工具' },
+    { name: 'Panel.svg', data: SVG.toString('base64'), category: 'Common' },
+    { name: 'Private2.png', data: PNG.toString('base64'), category: 'Internal Lab', title: 'Internal Lab - 内部实验' },
+  ] });
+  assert.equal(res.status, 201); const body = await res.json();
+  assert.deepEqual(body.categories, [
+    { category: 'Common', title: 'Common - 常用', added: ['Router.png', 'Panel.svg'] },
+    { category: 'Network Tools', title: 'Network Tools - 网络工具', added: ['Router.png'] },
+    { category: 'Internal Lab', title: 'Internal Lab - 内部实验', added: ['Private2.png'] },
+  ]);
+  assert.equal(body.totalIcons, 6);
+  assert.deepEqual(fs.readFileSync(path.join(f.dataDir, 'icons', 'Common', 'Router.png')), PNG);
+  assert.deepEqual(fs.readFileSync(path.join(f.dataDir, 'icons', 'Network Tools', 'Router.png')), SVG, '不同分类可以保存同名文件');
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Common', 'Router-2.png')), false, '同名不同分类不会误加 -2');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.dataDir, 'category-titles.json'), 'utf8')), { Common: 'Common - 常用', 'Personal Assets': 'Personal Assets - 个人素材', 'Network Tools': 'Network Tools - 网络工具', 'Internal Lab': 'Internal Lab - 内部实验' });
+  const db = await (await fetch(`${s.base}/db.json`)).json(); assert.equal(db.Common.length, 3); assert.equal(db['Network Tools'][0].name, 'Router'); assert.equal(db['Internal Lab'][0].name, 'Private2');
+  const runtime = await (await fetch(`${s.base}/api/local/runtime`)).json(); assert.equal(runtime.categoryTitles['Internal Lab'], 'Internal Lab - 内部实验');
+  // 一批中任一文件分类无效/标题非法：全部拒绝，不产生半批文件或新分类
+  const snapshot = fs.readdirSync(path.join(f.dataDir, 'icons')).sort();
+  for (const files of [
+    [{ name: 'Good.png', data: PNG.toString('base64'), category: 'Should Not Exist' }, { name: 'Bad.exe', data: PNG.toString('base64'), category: 'Common' }],
+    [{ name: 'Good2.png', data: PNG.toString('base64'), category: 'Should Not Exist' }, { name: 'BadTitle.png', data: PNG.toString('base64'), category: 'Another New', title: 'bad\u0007' }],
+  ]) { const bad = await postJson(s.base, '/api/local/icons', { files }); assert.equal(bad.status, 400); }
+  assert.deepEqual(fs.readdirSync(path.join(f.dataDir, 'icons')).sort(), snapshot); assert.equal(fs.existsSync(path.join(f.dataDir, 'icons', 'Should Not Exist')), false);
+});

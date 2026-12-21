@@ -91,3 +91,10 @@ input[type=text]:focus,input[type=password]:focus,select:focus { border-color:#7
 .file-size { flex:none; color:var(--muted); font-size:.72rem; width:60px; text-align:right; }
 @media (max-width:900px) { .layout { grid-template-columns:1fr; } .library { max-height:none; } }
 @media (max-width:640px) { .stats { grid-template-columns:1fr; } .new-category-grid { grid-template-columns:1fr; } .page { padding:.9rem .8rem 2rem; } .card { padding:1rem; } .brand small { font-size:.72rem; } }
+
+/* 每个待上传文件可独立选择分类（上方分类为批量设置/新文件默认值） */
+.queue-category-select { min-width:0; max-width:100%; padding:.18rem .48rem; border:1px solid #c7ddf6; border-radius:7px; outline:0; background:#eaf2fb; color:#245b96; font-family:inherit; font-size:.76rem; font-weight:650; line-height:1.45; cursor:pointer; text-overflow:ellipsis; }
+.queue-category-select:hover:not(:disabled) { border-color:#8bb7ea; background:#e1effd; }
+.queue-category-select:focus-visible { outline:2px solid #3b82f6; outline-offset:1px; }
+.queue-category-select:disabled { opacity:.55; cursor:not-allowed; }
+.queue-category-select.pending { border-color:#f0c36b; background:#fff4dc; color:#8a5300; }

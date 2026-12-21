@@ -79,8 +79,9 @@
                         </div>
                         <p class="muted">支持 PNG、JPG、JPEG、SVG、WebP、ICO。单个图标 ≤ 20MB；每次最多 20 个文件、合计 ≤ 100MB。原文件提交到 <code>public/icon/&lt;分类&gt;/</code>，自动重建 <code>db.json</code> 并发布；构建时会另外压缩发布副本中的大图，仓库保留原图。</p>
                         <div class="form-row">
-                            <label for="category-select">上传到分类</label>
+                            <label for="category-select">上传到分类（批量设置）</label>
                             <select id="category-select"></select>
+                            <small class="muted">切换后先把队列中全部文件设为该分类，并作为后续新加入文件的默认分类；每个文件下方仍可单独选择其它分类，同一批可分别上传到不同分类。</small>
                         </div>
                         <div id="new-category-row" class="new-category-grid" hidden>
                             <div class="form-row">
