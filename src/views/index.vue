@@ -804,7 +804,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   margin-left: 4px;
-  padding-left: 14px;
+  /* 齿轮图标紧贴竖线，其余线路控件继续由 gap 分隔 */
+  padding-left: 4px;
   border-left: 1px solid var(--line-soft);
 }
 
@@ -901,7 +902,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 32px;
   height: 32px;
-  margin: 0 2px;
+  margin: 0;
   padding: 0;
   border-radius: 9px;
   background: transparent;
