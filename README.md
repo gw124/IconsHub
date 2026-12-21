@@ -5,7 +5,8 @@
 ## 特性
 
 - **简洁的界面**：中性配色、吸顶搜索栏、分类筛选、数字友好的名称排序、原生懒加载与失败占位；桌面 / 平板 / 手机自适应，支持键盘操作与 `prefers-reduced-motion`。
-- **线路开关**：首页工具栏将「线路」作为分段控件内的引导标签，与「直连 / CDN」共用同一外框、字体和高度，视觉统一；点击「直连 / CDN」切换复制线路，选择保存在浏览器本地。直连地址始终基于当前站点解析（兼容 `user.github.io/IconsHub/` 子路径），CDN 地址默认按当前仓库与发布分支生成 jsDelivr 链接。
+- **线路开关**：首页工具栏将「线路」作为分段控件内的引导标签，与线路按钮共用同一外框、字体和高度。Pages 版提供 **直连 / CDN / GitHub** 三种复制线路：直连基于当前浏览器访问本站的地址解析（兼容 `user.github.io/IconsHub/` 子路径），换域名后在新域名打开并重新点击图标，新复制的直连链接自动使用新域名，之前已复制保存的旧链接不会自行改写；CDN 使用 jsDelivr 加速地址（默认读取优化后的发布分支 `Web`）；GitHub 使用 `https://raw.githubusercontent.com/<owner>/<repo>/<main>/public/icon/<分类>/<文件名>` 原始文件直链。访客选择保存在浏览器本地，刷新后保持。
+- **白天 / 黑夜 / 自动主题**：首页工具栏在设置齿轮图标右侧增加一个主题按钮（未登录没有齿轮时仍可单独使用），三种模式共用同一个按钮循环切换：`自动 → 白天 → 黑夜 → 自动`。自动模式实时跟随系统 `prefers-color-scheme`，也可手动锁定白天或黑夜；选择保存在浏览器 `localStorage` 的 `iconshub_theme_preference_v1`。首屏加载前即应用主题避免闪烁，切换时同步更新 `theme-color`、滚动条配色、页脚与图标卡片文字对比度；桌面与手机均可使用。
 - **工具栏快捷设置入口**：在分类筛选框右侧竖线后仅显示一个齿轮图标（无文字），点击直接打开后台站点设置（`admin/#site`）。GitHub Pages 版只对已登录且通过 GitHub 管理员校验的用户显示，未登录或校验失败时完全不渲染；Docker 本地版无登录概念，始终显示该入口。
 - **图标库更新提醒**：页面可见时每 60 秒静默比对一次 `db.json` 目录指纹（切回标签页也会立即检查）。后台新增 / 移除图标并完成部署后，工具栏“线路”文字前会出现“新增 N 个图标 · 点击刷新”“移除 N 个图标 · 点击刷新”或“图标库有更新 · 点击刷新”的提示；只提醒、不自动刷新打断操作，点击后原地替换列表并保留当前搜索与分类，不重载整页。
 - **Gallery 同款两行式 Footer**：第一行版权 / 站点名 / Powered by Wen；第二行可配置的社交图标链接，以及随登录状态切换的 `Login` / `Settings` / `Exit`。
@@ -91,8 +92,8 @@ footer-social:                        # 页脚第二行（与 Gallery 的 footer
     - { name: "Github", url: "https://github.com/GWen124", icon: "Github", enabled: true }
     # name / url / icon / enabled，最多 50 项；icon 取值见 assets/icons/footer-icons.json
 cdn:
-  enabled: true                      # 可选，默认 true；false = 关闭 CDN 只允许直连（Docker / 自建站点建议关闭）
-  defaultMode: "cdn"                 # 仅启用 CDN 时生效：访客首次访问默认 cdn 或 direct；关闭时强制 direct
+  enabled: true                      # 可选，默认 true；false = 关闭 CDN 选项（仍可直连 / GitHub Raw；Docker 本地版固定仅直连）
+  defaultMode: "cdn"                 # 访客首次访问默认线路：cdn / direct / github；若 CDN 已关闭则 cdn 回退 direct，github 仍有效
   baseUrl: ""                        # 留空自动生成（见下）；填写时末尾不要带 /；CDN 关闭时运行配置不输出此地址
 # fonts:                             # 可选；省略时四区域默认「Inter + 系统默认中文字体」
 #   header: { fontA: "", fontB: "Inter" }   # fontA 中文/主字体，fontB 英文/数字字体（排在最前）
@@ -101,9 +102,10 @@ cdn:
 #   footer: { fontA: "", fontB: "Inter" }
 ```
 
+- **GitHub Raw 自动地址**：`https://raw.githubusercontent.com/<owner>/<repo>/<contentBranch>/public/icon`，仓库坐标与 CDN 使用同一套解析规则，内容分支取 `ICONSHUB_CONTENT_BRANCH`（默认 `main`），指向管理员上传的原始图标文件，不经过 jsDelivr 或 Pages 压缩。Raw 仅适用于公开仓库；换站点自定义域名不影响该地址。Docker 本地版图标不在远端仓库，因此不显示 GitHub 选项。
 - **CDN 自动地址**：`https://cdn.jsdelivr.net/gh/<owner>/<repo>@<deployment.branch>/icon`。仓库坐标优先取 `ICONSHUB_ADMIN_REPO`、其次 `GITHUB_REPOSITORY`、再其次 `package.json` 的 `repository`，最后回退 `gw124/IconsHub`。Fork 后无需改代码。
 - **线路切换**：只影响点击图标时复制的地址；页面预览始终走当前站点直连，避免 CDN 不可达时整页图标无法显示。访客选择保存在 `localStorage` 的 `iconshub_copy_mode_v1`。
-- **关闭 CDN（只允许直连）**：后台 **站点设置 → 图标复制线路** 的「启用 CDN 线路」开关可关闭 CDN（也可在 `config.yml` 写 `cdn.enabled: false`）。关闭后运行配置为 `cdn.enabled: false`、`cdn.baseUrl: ''`、`cdn.defaultMode: direct`：首页用静态「仅直连」标记替代直连/CDN 切换，忽略本地保存的 CDN 偏好，点击任何图标只生成并复制当前站点的直连地址；关闭时默认线路归一为直连并保留已填的 CDN 基地址；重新启用后选项恢复可编辑，可再选择默认 CDN 或直连。该开关写入 `config.yml`，用于 GitHub Pages 版（及手工构建的普通静态站）；Docker 本地版固定关闭 CDN，使用自己的本地后台，不受这里的设置影响。
+- **关闭 CDN 选项**：后台 **站点设置 → 图标复制线路** 的「启用 CDN 线路」开关可隐藏 CDN（也可在 `config.yml` 写 `cdn.enabled: false`）。关闭后运行配置为 `cdn.enabled: false`、`cdn.baseUrl: ''`；默认线路若为 `cdn` 则回退 `direct`，若为 `github` 则保留。Pages 版仍可使用直连与 GitHub Raw，之前保存的 CDN 偏好会回退直连；GitHub Raw 不依赖 CDN。Docker 本地版始终仅直连，不启用 GitHub Raw。重新启用 CDN 后选项恢复，可重新选择默认 CDN。
 - **网页标签图标（favicon）**：`site.favicon` 可填 `https://` 图片直链（ICO / PNG / SVG 等）、协议相对 `//cdn.example.com/icon.png`（保存时规范化为 https），或 `./`、`/` 开头的站内路径；留空删除该字段并恢复站点自带 `favicon.ico`。后台保存时拒绝 `javascript:` / `data:` 等协议、账号密码、引号/尖括号/空格/反斜杠与越级 `..`；前台启动时更新 `<link rel="icon">`，相对路径基于当前站点地址解析。
 - **字体**：`fontA` / `fontB` 支持预设名（Noto Sans SC、Orbitron、Inter、Roboto、JetBrains Mono、Montserrat、Poppins 等）、Google Fonts CSS、`.ttf/.otf/.woff/.woff2` 直链或已安装字体名。构建期生成 CSS 变量 `--font-header / --font-cards / --font-global / --font-footer`、去重后的 Google Fonts `<link>` 与 `@font-face`；非法值在后台保存时被拒绝，手工写错时构建安全回退默认字体。
 - `public/` 不放 `config.yml` / `category-titles.json` 的副本，根目录文件是唯一配置源，构建时统一注入运行配置。
@@ -134,7 +136,7 @@ public/icon/
 | --- | --- |
 | 分类管理 | **新增分类**（分类文件夹名 + 可选显示标题）、**编辑显示标题**、**手动排序**（拖动点阵手柄或 ↑ / ↓）、**隐藏分类（仅登录可见）**、删除无图标的空分类、恢复已保存设置。修改先进入草稿，点击底部“保存分类并发布”统一写回：标题/顺序写 `category-titles.json`，隐藏开关写 `category-visibility.json`；只切换隐藏时仅提交隐藏名单，不会重写标题、`config.yml` 或 `public/db.json`。同时改了站点设置则一次提交相关文件。保存后新分类立即出现在“上传图标”的分类下拉框中（空分类计数为 0；下拉项显示与前台一致的完整显示标题，实际文件夹键仍作为 option value 用于仓库路径），上传图标并发布后前台按新顺序与标题展示。
 | 上传图标 | 先到「分类管理」创建分类（包括显示标题与 GitHub 文件夹名），再回到上传页选择已有分类。上传区的分类下拉框与每个文件行的下拉框都**不再提供“新建分类”**，避免在队列中混入未确认的新分类草稿。点击选择 / 拖拽图标到上传队列，显示格式徽标、文件名、大小，以及每个文件独立的**上传分类下拉框**（显示与首页一致的分类标题）。上方“上传到分类”只设置**之后新加入队列的文件**所用分类，切换它不会改变已经在队列中的文件；每个文件行仍可单独改成其它已有分类，因此同一批可分别提交到不同分类（如 `Self-Hosted Services`、`Common`、`Virtual Private Network`），在同一个 Git 提交中原子发布到各自目录。支持同一批多个新文件同名自动 `-2/-3`；可逐个移除后点击“上传并发布”，成功后队列清空并保留本次实际上传的文件数量与各分类数量供核对。支持 PNG / JPG / JPEG / SVG / WebP / ICO，单文件 ≤ 20MB，单批最多 20 个且合计 ≤ 100MB。同名文件（大小写不敏感）自动追加 `-2`、`-3`，同批重名也依次编号，不覆盖已有图标。 |
-| 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、**启用/关闭 CDN 线路**（关闭时仅直连，Docker 兼容）、默认复制线路（启用 CDN 时）、自定义 CDN 基地址 |
+| 站点设置 | 网站标题、网站描述、**网页标签图标（favicon）链接**、页脚名称 / 链接、版权起始年份、**启用/关闭 CDN 线路**（关闭时隐藏 CDN，仍可直连 / GitHub Raw；Docker 仅直连）、默认复制线路（CDN / 直连 / GitHub Raw）、自定义 CDN 基地址 |
 | 字体 | 网站主标题 / 图标卡片 / 全局正文 / 页脚四个区域：中文与英文数字字体预设、自定义字体名、Google Fonts CSS、字体文件直链，即时预览 |
 | 页脚 | 第二行公开链接总开关、每项显示 / 隐藏、上移 / 下移、删除、新增（最多 50）、224 个 xicon 图标选择器（支持中文别名搜索） |
 | 图标管理 | 按分类展开查看 `public/icon/` 中已有图标（分类标题使用与首页一致的完整显示名称，如 `Self-Hosted Services - 自建服务`；展开后可见文件名、格式、大小）。点击图标右侧「重命名」可原地修改文件名：只改名称主体、扩展名保持不变，原图标内容逐字节复制到新路径并在同一提交删除旧路径，不覆盖同分类已有文件（大小写不敏感）；保存后自动重新构建发布，旧链接改为新文件名。也可逐项勾选或跨分类全选批量删除，删除前二次确认，删除后自动刷新统计与分类列表。Docker 本地后台同样支持行内重命名。 |

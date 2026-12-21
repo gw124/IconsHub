@@ -659,11 +659,14 @@ function syncCdnControls() {
   const block = $('cdn-settings-block');
   if (!toggle || !mode || !base) return;
   const enabled = toggle.checked;
-  if (!enabled) mode.value = 'direct';
-  mode.disabled = state.busy || !enabled;
+  // GitHub Raw 独立于 CDN：关闭 CDN 时 CDN 选项不可选，若原来默认 CDN 则回退直连；GitHub 默认值保持不变。
+  if (!enabled && mode.value === 'cdn') mode.value = 'direct';
+  const cdnOption = mode.querySelector('option[value="cdn"]');
+  if (cdnOption) cdnOption.disabled = !enabled;
+  mode.disabled = state.busy;
   base.disabled = state.busy || !enabled;
   if (block) block.classList.toggle('is-disabled', !enabled);
-  if (pill) { pill.textContent = enabled ? 'CDN 已启用' : '仅直连 · CDN 已关闭'; pill.classList.toggle('is-off', !enabled); }
+  if (pill) { pill.textContent = enabled ? 'CDN 已启用' : '仅直连 / GitHub · CDN 已关闭'; pill.classList.toggle('is-off', !enabled); }
 }
 
 /* ------------------------------ 在线字体编辑器（照搬 Gallery / HomePage FontRegionEditor） ------------------------------ */
@@ -1333,7 +1336,7 @@ function collectSettingsForm() {
     footerLink: $('setting-footer-link').value,
     startYear: $('setting-start-date').value.trim(),
     cdnEnabled: $('setting-cdn-enabled').checked,
-    cdnDefaultMode: $('setting-cdn-enabled').checked ? $('setting-cdn-mode').value : 'direct',
+    cdnDefaultMode: $('setting-cdn-mode').value === 'github' ? 'github' : ($('setting-cdn-enabled').checked ? $('setting-cdn-mode').value : 'direct'),
     cdnBaseUrl: $('setting-cdn-base').value,
     footerSocial: {
       secondLineEnabled: $('footer-second-line-enabled').checked,

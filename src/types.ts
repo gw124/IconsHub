@@ -20,13 +20,15 @@ export interface SiteRuntimeConfig {
     variables: Record<FontRegion, string>;
   };
   cdn: { enabled: boolean; baseUrl: string; defaultMode: CopyMode };
+  /** GitHub Raw：直接读取内容分支 public/icon 下的原始文件；Docker 本地模式不启用 */
+  githubRaw: { enabled: boolean; baseUrl: string; branch: string };
   categoryTitles: Record<string, string>;
   /** 仅管理员登录可见的分类（真实文件夹名）；这是界面隐藏，不是访问控制 */
   hiddenCategories: string[];
 }
 
 export type FontRegion = 'header' | 'cards' | 'global' | 'footer';
-export type CopyMode = 'cdn' | 'direct';
+export type CopyMode = 'cdn' | 'direct' | 'github';
 
 export interface FooterLink {
   name: string;

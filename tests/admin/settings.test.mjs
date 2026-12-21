@@ -153,6 +153,11 @@ test('表单校验：空标题、控制字符、危险链接、非法年份、�
   assert.equal(validateCdnBaseUrl(''), '');
   assert.throws(() => validateCopyMode('auto'), /默认复制线路/);
   assert.equal(validateCopyMode('direct'), 'direct');
+  assert.equal(validateCopyMode('github'), 'github');
+  // GitHub Raw 可作为默认线路，并且关闭 CDN 时仍保留该选择
+  const githubDefault = applySiteSettings(repoConfig, { ...form, cdnEnabled: false, cdnDefaultMode: 'github', cdnBaseUrl: '' });
+  assert.equal(githubDefault.cdn.defaultMode, 'github'); assert.equal(githubDefault.cdn.enabled, false);
+  assert.equal(formFromSiteConfig(githubDefault).cdnDefaultMode, 'github');
   // 表单里 footerSocial / fonts 的非法值沿用它俩自己的校验错误
   assert.throws(() => applySiteSettings(repoConfig, { ...form, footerSocial: { secondLineEnabled: true, links: [{ name: 'X', url: 'javascript:1', icon: 'Link', enabled: true }] } }), /URL 只允许/);
   assert.throws(() => applySiteSettings(repoConfig, { ...form, fonts: { header: { fontA: 'x; y', fontB: 'Inter' }, cards: {}, global: {}, footer: {} } }), /字体|格式无效/);

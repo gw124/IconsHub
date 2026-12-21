@@ -9,12 +9,98 @@
   --ink-4: #a1a1aa;
   --line: #e4e4e7;
   --line-soft: #ededf0;
+  --line-strong: #d4d4d8;
   --accent: #4f46e5;
   --radius: 16px;
+  /* 首页主题可切换：以下语义色在白天 / 黑夜各有一套，组件不直接写死浅色 */
+  --page-glow: rgba(99, 102, 241, 0.07);
+  --toolbar-border: rgba(228, 228, 231, 0.92);
+  --toolbar-bg: rgba(255, 255, 255, 0.84);
+  --toolbar-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 32px -16px rgba(24, 24, 27, 0.18);
+  --focus-glow: rgba(79, 70, 229, 0.07);
+  --hover-bg: #f4f4f5;
+  --hover-bg-strong: #e4e4e7;
+  --segmented-bg: #f4f4f5;
+  --count-bg: #f1f1f3;
+  --shadow-soft: 0 1px 2px rgba(24, 24, 27, 0.03);
+  --card-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 26px -16px rgba(24, 24, 27, 0.22);
+  --active-bg: #18181b;
+  --active-fg: #ffffff;
+  --active-shadow: 0 1px 3px rgba(24, 24, 27, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --update-bg: #eef2ff;
+  --update-border: #c7d2fe;
+  --update-fg: #4338ca;
+  --update-hover-bg: #e0e7ff;
+  --update-hover-border: #a5b4fc;
+  --update-hover-fg: #3730a3;
+  --private-bg: #fffbeb;
+  --private-border: #fde68a;
+  --private-fg: #92400e;
+  --skeleton-base: #ececef;
+  --skeleton-shine: #f6f6f7;
+  --backtop-bg: rgba(255, 255, 255, 0.9);
+  --backtop-shadow: 0 6px 18px -6px rgba(24, 24, 27, 0.16);
+  --toast-bg: #18181b;
+  --toast-fg: #ffffff;
+  --toast-check: #4ade80;
+  --toast-shadow: 0 14px 34px -10px rgba(24, 24, 27, 0.45);
+  --toast-error-bg: #b91c1c;
+  --selection-bg: #e0e7ff;
+  --selection-fg: var(--ink);
+  --footer-text: #1e293b;
   --font-header: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-cards: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-global: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-footer: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 黑夜模式：深灰蓝底、柔和浅色文字；强调色提亮，保持足够对比度 */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #171b24;
+  --ink: #f4f4f5;
+  --ink-2: #d4d4d8;
+  --ink-3: #a1a1aa;
+  --ink-4: #7d8594;
+  --line: #303543;
+  --line-soft: #242936;
+  --line-strong: #525a6d;
+  --accent: #818cf8;
+  --page-glow: rgba(129, 140, 248, 0.13);
+  --toolbar-border: rgba(63, 70, 88, 0.82);
+  --toolbar-bg: rgba(22, 26, 36, 0.84);
+  --toolbar-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --focus-glow: rgba(129, 140, 248, 0.16);
+  --hover-bg: #232836;
+  --hover-bg-strong: #2d3445;
+  --segmented-bg: #222736;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 26px -16px rgba(0, 0, 0, 0.7);
+  --active-bg: #f4f4f5;
+  --active-fg: #18181b;
+  --active-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --update-bg: rgba(99, 102, 241, 0.18);
+  --update-border: rgba(129, 140, 248, 0.38);
+  --update-fg: #c7d2fe;
+  --update-hover-bg: rgba(99, 102, 241, 0.27);
+  --update-hover-border: rgba(129, 140, 248, 0.56);
+  --update-hover-fg: #e0e7ff;
+  --private-bg: rgba(245, 158, 11, 0.13);
+  --private-border: rgba(245, 158, 11, 0.36);
+  --private-fg: #fcd34d;
+  --skeleton-base: #222736;
+  --skeleton-shine: #303749;
+  --backtop-bg: rgba(24, 28, 39, 0.92);
+  --backtop-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.65);
+  --toast-bg: #272c3a;
+  --toast-fg: #f4f4f5;
+  --toast-check: #4ade80;
+  --toast-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.72);
+  --toast-error-bg: #991b1b;
+  --selection-bg: #4338ca;
+  --selection-fg: #eef2ff;
+  --footer-text: #cbd5e1;
 }
 
 *,
@@ -40,6 +126,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 h1, h2, h3, p, ul, ol {
@@ -72,8 +159,8 @@ a {
 }
 
 ::selection {
-  background: #e0e7ff;
-  color: var(--ink);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
 }
 
 @media (prefers-reduced-motion: reduce) {

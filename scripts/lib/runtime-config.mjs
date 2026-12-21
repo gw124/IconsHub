@@ -135,6 +135,14 @@ export function buildFontAssets(rawFonts) {
   return { links: Array.from(new Set(links)), faceCss: faces.join('\n'), variables };
 }
 
+/** GitHub Raw 基地址：读取内容分支的原始图标文件（保留原图，不经过 Pages 压缩与 jsDelivr 加速）。 */
+export function resolveGithubRawBaseUrl(env = {}, packageRepository = DEFAULT_REPO, contentBranch = '') {
+  const repo = resolveRepository(env, packageRepository);
+  const branch = text(contentBranch) || text(env[RUNTIME_ADMIN_ENV.contentBranch]) || 'main';
+  const encodedBranch = branch.replace(/^\/+|\/+$/g, '').split('/').map(encodeURIComponent).join('/');
+  return `https://raw.githubusercontent.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${encodedBranch}/public/icon`;
+}
+
 /** 前台使用的 CDN 基地址：未显式配置时按当前仓库 + 发布分支生成 jsDelivr gh 地址。 */
 export function resolveCdnBaseUrl(rawConfig, env = {}, packageRepository = DEFAULT_REPO) {
   const cdn = isPlainObject(rawConfig?.cdn) ? rawConfig.cdn : {};
@@ -207,12 +215,25 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
     },
     fonts: buildFontAssets(isPlainObject(config.fonts) ? config.fonts : undefined),
     cdn: (() => {
-      // enabled:false = 只允许直连（Docker / 自建站点建议关闭）；不输出 CDN 基地址且默认线路强制 direct
+      // enabled:false = 关闭 CDN 选项；不输出 CDN 基地址。GitHub Raw 与直连不受此开关影响（本地模式除外）。
       const enabled = forceDisableCdn ? false : cdnConfig.enabled !== false;
+      const githubEnabled = !localMode;
+      const requested = cdnConfig.defaultMode;
+      const defaultMode = githubEnabled && requested === 'github' ? 'github'
+        : enabled && (requested === 'cdn' || requested === 'direct') ? requested : 'direct';
       return {
         enabled,
         baseUrl: enabled ? resolveCdnBaseUrl(rawConfig, env, packageRepository) : '',
-        defaultMode: enabled && COPY_MODES.includes(cdnConfig.defaultMode) ? cdnConfig.defaultMode : 'direct',
+        defaultMode,
+      };
+    })(),
+    githubRaw: (() => {
+      // raw.githubusercontent.com 只读取公开仓库原始文件；Docker 本地图标不在远端仓库，因此本地模式不启用。
+      const enabled = !localMode;
+      return {
+        enabled,
+        baseUrl: enabled ? resolveGithubRawBaseUrl(env, packageRepository) : '',
+        branch: text(env[RUNTIME_ADMIN_ENV.contentBranch]) || 'main',
       };
     })(),
     categoryTitles: normaliseCategoryTitles(categoryTitles),

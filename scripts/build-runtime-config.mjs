@@ -36,7 +36,7 @@ export function main() {
   const outDir = path.join(ROOT, 'src', 'generated');
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'site-config.json'), JSON.stringify(runtime, null, 2) + '\n', 'utf8');
-  console.log(`⚙️  已生成运行配置：${runtime.site.title} · ${runtime.footerLinks.length} 个页脚链接 · ${runtime.cdn.defaultMode === 'cdn' ? 'CDN' : '直连'}默认 · 后台${runtime.admin.visible ? (runtime.admin.oauthReady ? '已配置登录' : '仅部分配置') : '未配置登录'}`);
+  console.log(`⚙️  已生成运行配置：${runtime.site.title} · ${runtime.footerLinks.length} 个页脚链接 · ${({ cdn: 'CDN', github: 'GitHub Raw', direct: '直连' }[runtime.cdn.defaultMode] || '直连')}默认 · 后台${runtime.admin.visible ? (runtime.admin.oauthReady ? '已配置登录' : '仅部分配置') : '未配置登录'}`);
   return runtime;
 }
 

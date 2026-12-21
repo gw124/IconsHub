@@ -2,14 +2,15 @@
  * 图标 URL 构造与复制线路偏好（纯函数，便于测试）。
  * 直连：始终基于当前站点地址解析，子路径部署（user.github.io/IconsHub/）也能得到正确绝对地址；
  * CDN ：使用构建期写入的基地址（默认 jsDelivr gh/<owner>/<repo>@<发布分支>/icon）。
- * 两种线路都对分类名 / 文件名逐段做 URL 编码，空格、中文、“#”“?”等字符不会截断链接。
+ * GitHub Raw：使用构建期写入的 raw.githubusercontent.com 基地址，直接指向内容分支的原始图标文件。
+ * 三种线路都对分类名 / 文件名逐段做 URL 编码，空格、中文、“#”“?”等字符不会截断链接。
  */
 import type { CopyMode, IconItem } from '../types';
 
 export const COPY_MODE_STORAGE_KEY = 'iconshub_copy_mode_v1';
 
 export function isCopyMode(value: unknown): value is CopyMode {
-  return value === 'cdn' || value === 'direct';
+  return value === 'cdn' || value === 'direct' || value === 'github';
 }
 
 /** db.json 中完整的文件名：name + ext（旧数据没有 ext 时按 type 推断）。 */
@@ -33,12 +34,20 @@ export function cdnIconUrl(baseUrl: string, category: string, item: IconItem): s
   return `${base}/${encodeIconPath(category, item)}`;
 }
 
-export function buildIconUrls(category: string, item: IconItem, cdnBaseUrl: string, baseHref: string = document.baseURI): { direct: string; cdn: string } {
-  return { direct: directIconUrl(category, item, baseHref), cdn: cdnIconUrl(cdnBaseUrl, category, item) };
+/** GitHub Raw 地址：基地址形如 https://raw.githubusercontent.com/<owner>/<repo>/<branch>/public/icon。 */
+export function githubRawIconUrl(baseUrl: string, category: string, item: IconItem): string {
+  const base = String(baseUrl || '').replace(/\/+$/, '');
+  return `${base}/${encodeIconPath(category, item)}`;
 }
 
-export function pickIconUrl(mode: CopyMode, urls: { direct: string; cdn: string }): string {
-  return mode === 'cdn' ? urls.cdn : urls.direct;
+export function buildIconUrls(category: string, item: IconItem, cdnBaseUrl: string, baseHref: string = document.baseURI, githubRawBaseUrl = ''): { direct: string; cdn: string; github: string } {
+  return { direct: directIconUrl(category, item, baseHref), cdn: cdnIconUrl(cdnBaseUrl, category, item), github: githubRawIconUrl(githubRawBaseUrl, category, item) };
+}
+
+export function pickIconUrl(mode: CopyMode, urls: { direct: string; cdn: string; github?: string }): string {
+  if (mode === 'cdn') return urls.cdn;
+  if (mode === 'github') return urls.github || urls.direct;
+  return urls.direct;
 }
 
 /** 读取访客上次选择的线路；无记录 / 被禁用 / 值非法时回退到站点默认线路。 */

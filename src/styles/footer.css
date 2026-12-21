@@ -1,6 +1,6 @@
 /* 页脚样式：两行式，照搬自 Gallery 主题（themes/simple/style.css） */
 .site-footer {
-  --footer-color: #1e293b;
+  --footer-color: var(--footer-text, #1e293b);
   margin-top: auto;
   padding: 1.25rem 0 1.4rem;
   text-align: center;

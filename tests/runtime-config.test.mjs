@@ -7,6 +7,7 @@ import {
   getAdminRuntimeConfig,
   resolveRepository,
   resolveCdnBaseUrl,
+  resolveGithubRawBaseUrl,
   normaliseCopyright,
   renderFooterIcon,
   normaliseCategoryTitles,
@@ -118,6 +119,23 @@ test('关闭 CDN：运行配置只允许直连，强制 defaultMode=direct 且�
   assert.equal(buildSiteRuntimeConfig(liveConfig, { iconData }).cdn.enabled, true, '仓库未显式关闭时默认为启用，保持旧行为');
   // 只有显式布尔 false 才关闭；非法值按默认启用，避免手写字符串 "false" 产生歧义
   assert.equal(buildSiteRuntimeConfig({ ...withCdn, cdn: { ...withCdn.cdn, enabled: 'false' } }, { iconData }).cdn.enabled, true);
+});
+
+test('GitHub Raw：从内容分支解析公开原始文件直链；独立于 CDN 开关，Docker 本地模式禁用', () => {
+  assert.equal(resolveGithubRawBaseUrl({}, 'gw124/IconsHub'), 'https://raw.githubusercontent.com/gw124/IconsHub/main/public/icon');
+  const env = { GITHUB_REPOSITORY: 'alice/MyIcons', ICONSHUB_CONTENT_BRANCH: 'content' };
+  assert.equal(resolveGithubRawBaseUrl(env), 'https://raw.githubusercontent.com/alice/MyIcons/content/public/icon');
+  const runtime = buildSiteRuntimeConfig(repoConfig, { env, iconData });
+  assert.deepEqual(runtime.githubRaw, { enabled: true, baseUrl: 'https://raw.githubusercontent.com/alice/MyIcons/content/public/icon', branch: 'content' });
+  assert.equal(runtime.cdn.baseUrl, 'https://cdn.jsdelivr.net/gh/alice/MyIcons@Web/icon', 'CDN 仍读取优化后的发布分支，与 Raw 内容分支互相独立');
+  // GitHub 可作为默认线路；即使关闭 CDN，Pages 版仍保留 GitHub Raw 选项与 GitHub 默认值
+  const rawDefault = buildSiteRuntimeConfig({ ...repoConfig, cdn: { enabled: false, defaultMode: 'github' } }, { iconData });
+  assert.deepEqual(rawDefault.cdn, { enabled: false, baseUrl: '', defaultMode: 'github' });
+  assert.equal(rawDefault.githubRaw.enabled, true);
+  // 本地 Docker 版没有远端原始文件，强制不启用 Raw；即使配置默认 github 也回退直连
+  const local = buildSiteRuntimeConfig({ ...repoConfig, cdn: { enabled: false, defaultMode: 'github' } }, { env: { ICONSHUB_LOCAL_MODE: 'true' }, iconData });
+  assert.deepEqual(local.githubRaw, { enabled: false, baseUrl: '', branch: 'main' });
+  assert.equal(local.cdn.defaultMode, 'direct');
 });
 
 test('字体：默认 Inter + 系统中文；预设生成 Google Fonts 链接，自定义字体文件生成 @font-face 与稳定名称', () => {

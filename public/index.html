@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#fafafa">
     <meta name="description" content="提供在线图标链接，用于个人 NAS 设备显示使用。">
     <link rel="icon" href="<%= BASE_URL %>favicon.ico">
@@ -13,8 +13,23 @@
     <title>Icons Hub</title>
     <style>
       html { background: #fafafa; }
+      html[data-theme="dark"] { background: #0f1115; }
       body { margin: 0; }
     </style>
+    <script>
+      // 在首屏绘制前应用主题，避免先亮后暗闪烁；值与 src/utils/theme.ts 的偏好保持一致。
+      (function () {
+        try {
+          var saved = localStorage.getItem('iconshub_theme_preference_v1') || 'auto';
+          var preference = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
+          var dark = preference === 'dark' || (preference === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0f1115' : '#fafafa');
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <noscript>

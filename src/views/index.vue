@@ -50,6 +50,11 @@
           <a v-if="showToolbarSettings" href="admin/#site" class="toolbar-settings" data-toolbar-settings title="打开 IconsHub 后台站点设置" aria-label="打开后台站点设置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </a>
+          <button type="button" class="theme-toggle" :class="`is-${themePreference}`" data-theme-toggle :data-theme-preference="themePreference" :data-theme-active="effectiveTheme" :title="themeButtonTitle" :aria-label="themeButtonTitle" @click="cycleTheme">
+            <svg v-if="themePreference === 'light'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/></svg>
+            <svg v-else-if="themePreference === 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.1A8.8 8.8 0 0 1 9.9 3.5 8.8 8.8 0 1 0 20.5 14.1Z"/></svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg>
+          </button>
           <button
             v-if="updateInfo"
             type="button"
@@ -63,11 +68,10 @@
           </button>
           <div class="segmented" role="group" aria-labelledby="copy-mode-label">
             <span class="mode-label" id="copy-mode-label">线路</span>
-            <template v-if="cdnEnabled">
-              <button type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
-              <button type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
-            </template>
-            <span v-else class="direct-only-badge" title="管理员已关闭 CDN，仅允许复制当前站点的直连地址">仅直连</span>
+            <button v-if="cdnEnabled || githubRawEnabled" type="button" class="segment" :class="{ 'is-active': mode === 'direct' }" :aria-pressed="mode === 'direct'" title="复制当前站点的直连地址" @click="setMode('direct')">直连</button>
+            <button v-if="cdnEnabled" type="button" class="segment" :class="{ 'is-active': mode === 'cdn' }" :aria-pressed="mode === 'cdn'" title="复制 CDN 加速地址" @click="setMode('cdn')">CDN</button>
+            <button v-if="githubRawEnabled" type="button" class="segment segment-github" :class="{ 'is-active': mode === 'github' }" :aria-pressed="mode === 'github'" title="复制 GitHub Raw 原始图标文件地址" @click="setMode('github')">GitHub</button>
+            <span v-if="!cdnEnabled && !githubRawEnabled" class="direct-only-badge" title="本地版只允许复制当前站点的直连地址">仅直连</span>
           </div>
         </div>
       </div>
@@ -209,6 +213,15 @@ import {
 } from '../utils/iconUrl';
 import { copyText } from '../utils/clipboard';
 import { catalogSignature, diffCatalogs, type CatalogUpdateInfo } from '../utils/catalogUpdate';
+import {
+  THEME_LABEL,
+  nextThemePreference,
+  readStoredThemePreference,
+  resolveEffectiveTheme,
+  writeStoredThemePreference,
+  type EffectiveTheme,
+  type ThemePreference,
+} from '../utils/theme';
 
 const config = siteConfig;
 const ADMIN_AUTH_KEY = 'iconshub_admin_github_auth_v1';
@@ -221,9 +234,14 @@ const loading = ref(true);
 const loadError = ref('');
 const search = ref('');
 const selectedCategory = ref('');
-/** 管理员在后台关闭 CDN 后只允许直连：不读取访客可能保存的 CDN 偏好，也不展示 CDN 切换。 */
+/** CDN 与 GitHub Raw 是两个独立线路：关闭 CDN 只隐藏 CDN，GitHub Raw 在 Pages 版仍可用；本地 Docker 版仅直连。 */
 const cdnEnabled = config.cdn.enabled !== false;
-const mode = ref<CopyMode>(cdnEnabled ? readStoredCopyMode(config.cdn.defaultMode) : 'direct');
+const githubRawEnabled = config.githubRaw?.enabled === true && Boolean(config.githubRaw?.baseUrl);
+function isModeAvailable(next: CopyMode): boolean {
+  return next === 'direct' || (next === 'cdn' && cdnEnabled) || (next === 'github' && githubRawEnabled);
+}
+const initialMode = readStoredCopyMode(config.cdn.defaultMode);
+const mode = ref<CopyMode>(isModeAvailable(initialMode) ? initialMode : 'direct');
 const copiedKey = ref('');
 const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
@@ -242,8 +260,36 @@ let checkingCatalogUpdate = false;
 let currentCatalogSignature = '';
 let pendingCatalog: { data: IconMap; signature: string } | null = null;
 
+/* ------------------------------ 白天 / 黑夜 / 自动：单按钮循环，默认自动跟随系统 ------------------------------ */
+const colorSchemeQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const themePreference = ref<ThemePreference>(readStoredThemePreference());
+const systemPrefersDark = ref(Boolean(colorSchemeQuery?.matches));
+const effectiveTheme = computed<EffectiveTheme>(() => resolveEffectiveTheme(themePreference.value, systemPrefersDark.value));
+const themeButtonTitle = computed(() => {
+  const current = themePreference.value === 'auto' ? '自动（跟随系统）' : THEME_LABEL[themePreference.value];
+  const next = nextThemePreference(themePreference.value);
+  const nextLabel = next === 'auto' ? '自动（跟随系统）' : THEME_LABEL[next];
+  return `当前主题：${current}，点击切换为${nextLabel}`;
+});
+function applyThemeToDocument(preference: ThemePreference, effective: EffectiveTheme): void {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', effective);
+  root.setAttribute('data-theme-preference', preference);
+  root.style.colorScheme = effective;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', effective === 'dark' ? '#0f1115' : '#fafafa');
+}
+watch([themePreference, effectiveTheme], ([preference, effective]) => applyThemeToDocument(preference, effective), { immediate: true });
+function cycleTheme(): void {
+  const next = nextThemePreference(themePreference.value);
+  themePreference.value = next;
+  writeStoredThemePreference(next);
+  showToast(next === 'auto' ? '已切换为自动模式 · 跟随系统' : `已切换为${THEME_LABEL[next]}模式`);
+}
+function onSystemThemeChange(event: MediaQueryListEvent): void { systemPrefersDark.value = event.matches; }
+
 const copyrightYear = formatCopyrightYear(config.copyright);
-const modeName = computed(() => (cdnEnabled && mode.value === 'cdn' ? 'CDN' : '直连'));
+const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : mode.value === 'github' ? 'GitHub' : '直连'));
 const hiddenCategoryNames = new Set(Array.isArray(config.hiddenCategories) ? config.hiddenCategories : []);
 const canViewHiddenCategories = computed(() => config.admin.oauthReady && adminLoggedIn.value && adminVerified.value);
 /** 按访客身份过滤后的目录：未验证的管理员会话与普通访客只拿到公开分类。 */
@@ -420,7 +466,7 @@ function clearFilters(): void {
 }
 
 function setMode(next: CopyMode): void {
-  if (!isCopyMode(next) || mode.value === next || (next === 'cdn' && !cdnEnabled)) return;
+  if (!isCopyMode(next) || mode.value === next || !isModeAvailable(next)) return;
   mode.value = next;
   copiedKey.value = '';
   writeStoredCopyMode(next);
@@ -437,8 +483,9 @@ function showToast(message: string, type: 'success' | 'error' = 'success'): void
 async function copyIcon(category: string, item: IconItem): Promise<void> {
   const key = cardKey(category, item);
   try {
-    // 关闭 CDN 时无论组件状态或本地存储如何，都只生成并复制直连地址
-    const url = cdnEnabled ? pickIconUrl(mode.value, buildIconUrls(category, item, config.cdn.baseUrl)) : directIconUrl(category, item);
+    // 直连在点击时基于当前页面地址生成；CDN / GitHub Raw 使用构建期解析的仓库地址。
+    const urls = buildIconUrls(category, item, config.cdn.baseUrl, document.baseURI, config.githubRaw.baseUrl);
+    const url = isModeAvailable(mode.value) ? pickIconUrl(mode.value, urls) : directIconUrl(category, item);
     await copyText(url);
     copiedKey.value = key;
     if (copiedTimer) clearTimeout(copiedTimer);
@@ -539,6 +586,7 @@ watch(canViewHiddenCategories, (allowed) => {
 });
 
 onMounted(() => {
+  colorSchemeQuery?.addEventListener('change', onSystemThemeChange);
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('storage', onStorage);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -550,6 +598,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  colorSchemeQuery?.removeEventListener('change', onSystemThemeChange);
   window.removeEventListener('scroll', onScroll);
   window.removeEventListener('storage', onStorage);
   document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -566,7 +615,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 100vh;
   background:
-    radial-gradient(760px 420px at 50% -180px, rgba(99, 102, 241, 0.07), transparent 70%),
+    radial-gradient(760px 420px at 50% -180px, var(--page-glow), transparent 70%),
     var(--bg);
 }
 
@@ -636,7 +685,7 @@ onBeforeUnmount(() => {
 }
 
 .meta-dot {
-  color: #d4d4d8;
+  color: var(--line-strong);
 }
 
 .meta-filtered {
@@ -662,18 +711,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid rgba(228, 228, 231, 0.92);
+  border: 1px solid var(--toolbar-border);
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 32px -16px rgba(24, 24, 27, 0.18);
+  background: var(--toolbar-bg);
+  box-shadow: var(--toolbar-shadow);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
   backdrop-filter: saturate(180%) blur(16px);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .toolbar:focus-within {
-  border-color: #d4d4d8;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.07), 0 12px 32px -16px rgba(24, 24, 27, 0.18);
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--focus-glow), var(--toolbar-shadow);
 }
 
 .search-field {
@@ -733,13 +782,13 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #f4f4f5;
+  background: var(--hover-bg);
   color: var(--ink-3);
   transition: background 0.2s ease, color 0.2s ease;
 }
 
 .search-clear:hover {
-  background: #e4e4e7;
+  background: var(--hover-bg-strong);
   color: var(--ink);
 }
 
@@ -777,7 +826,7 @@ onBeforeUnmount(() => {
 }
 
 .category-select:hover:not(:disabled) {
-  background: #f4f4f5;
+  background: var(--hover-bg);
   color: var(--ink);
 }
 
@@ -817,10 +866,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   padding: 5px 11px 5px 9px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--update-border);
   border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--update-bg);
+  color: var(--update-fg);
   font-family: var(--font-global);
   font-size: 12.5px;
   font-weight: 600;
@@ -839,9 +888,9 @@ onBeforeUnmount(() => {
 }
 
 .update-chip:hover {
-  border-color: #a5b4fc;
-  background: #e0e7ff;
-  color: #3730a3;
+  border-color: var(--update-hover-border);
+  background: var(--update-hover-bg);
+  color: var(--update-hover-fg);
 }
 
 .update-chip:hover svg {
@@ -871,7 +920,7 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 3px;
   border-radius: 11px;
-  background: #f4f4f5;
+  background: var(--segmented-bg);
 }
 
 .direct-only-badge {
@@ -881,14 +930,14 @@ onBeforeUnmount(() => {
   min-width: 64px;
   padding: 6px 14px;
   border-radius: 8px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--active-bg);
+  color: var(--active-fg);
   font-family: var(--font-global);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: var(--active-shadow);
 }
 
 .segment {
@@ -905,7 +954,8 @@ onBeforeUnmount(() => {
   transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.toolbar-settings {
+.toolbar-settings,
+.theme-toggle {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -921,15 +971,17 @@ onBeforeUnmount(() => {
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-.toolbar-settings svg {
+.toolbar-settings svg,
+.theme-toggle svg {
   flex: none;
   width: 17px;
   height: 17px;
   transition: transform 0.3s ease;
 }
 
-.toolbar-settings:hover {
-  background: #f4f4f5;
+.toolbar-settings:hover,
+.theme-toggle:hover {
+  background: var(--hover-bg);
   color: var(--ink);
 }
 
@@ -937,7 +989,12 @@ onBeforeUnmount(() => {
   transform: rotate(35deg);
 }
 
-.toolbar-settings:focus-visible {
+.theme-toggle:hover svg {
+  transform: scale(1.08);
+}
+
+.toolbar-settings:focus-visible,
+.theme-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -947,9 +1004,9 @@ onBeforeUnmount(() => {
 }
 
 .segment.is-active {
-  background: var(--ink);
-  color: #fff;
-  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--active-bg);
+  color: var(--active-fg);
+  box-shadow: var(--active-shadow);
 }
 
 .segment:focus-visible,
@@ -999,7 +1056,7 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #f1f1f3;
+  background: var(--count-bg);
   color: var(--ink-3);
   font-family: var(--font-global);
   font-size: 12.5px;
@@ -1013,10 +1070,10 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border: 1px solid #fde68a;
+  border: 1px solid var(--private-border);
   border-radius: 999px;
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--private-bg);
+  color: var(--private-fg);
   font-family: var(--font-global);
   font-size: 11px;
   font-weight: 600;
@@ -1100,9 +1157,9 @@ onBeforeUnmount(() => {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--ink);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.24);
+  background: var(--active-bg);
+  color: var(--active-fg);
+  box-shadow: var(--active-shadow);
   animation: pop 0.22s ease;
 }
 
@@ -1120,7 +1177,7 @@ onBeforeUnmount(() => {
   .icon-card:hover {
     border-color: var(--line-soft);
     background: var(--surface);
-    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03), 0 12px 26px -16px rgba(24, 24, 27, 0.22);
+    box-shadow: var(--card-shadow);
     transform: translateY(-2px);
   }
 
@@ -1144,7 +1201,7 @@ onBeforeUnmount(() => {
   height: 14px;
   margin: 4px 4px 22px;
   border-radius: 999px;
-  background: #ececef;
+  background: var(--skeleton-base);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
@@ -1164,7 +1221,7 @@ onBeforeUnmount(() => {
 .skeleton-icon,
 .skeleton-name {
   display: block;
-  background: linear-gradient(100deg, #ececef 20%, #f6f6f7 42%, #ececef 64%);
+  background: linear-gradient(100deg, var(--skeleton-base) 20%, var(--skeleton-shine) 42%, var(--skeleton-base) 64%);
   background-size: 300% 100%;
   animation: shimmer 1.5s ease infinite;
 }
@@ -1201,7 +1258,7 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   background: var(--surface);
   color: var(--ink-4);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
+  box-shadow: var(--shadow-soft);
 }
 
 .state-icon svg {
@@ -1237,8 +1294,8 @@ onBeforeUnmount(() => {
 }
 
 .state-action:hover {
-  border-color: #d4d4d8;
-  background: #f4f4f5;
+  border-color: var(--line-strong);
+  background: var(--hover-bg);
 }
 
 /* ------------------------------ 返回顶部 / Toast ------------------------------ */
@@ -1254,16 +1311,16 @@ onBeforeUnmount(() => {
   height: 40px;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--backtop-bg);
   color: var(--ink-2);
-  box-shadow: 0 6px 18px -6px rgba(24, 24, 27, 0.16);
+  box-shadow: var(--backtop-shadow);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .backtop:hover {
-  border-color: #d4d4d8;
+  border-color: var(--line-strong);
   color: var(--ink);
   transform: translateY(-2px);
 }
@@ -1284,9 +1341,9 @@ onBeforeUnmount(() => {
   max-width: calc(100vw - 32px);
   padding: 10px 18px;
   border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  box-shadow: 0 14px 34px -10px rgba(24, 24, 27, 0.45);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  box-shadow: var(--toast-shadow);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
@@ -1295,14 +1352,14 @@ onBeforeUnmount(() => {
 }
 
 .toast.is-error {
-  background: #b91c1c;
+  background: var(--toast-error-bg);
 }
 
 .toast svg {
   flex: none;
   width: 15px;
   height: 15px;
-  color: #4ade80;
+  color: var(--toast-check);
 }
 
 .toast-enter-active,
