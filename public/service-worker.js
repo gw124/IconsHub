@@ -1,7 +1,8 @@
 // IconsHub Service Worker
 // 缓存图标与静态资源。所有路径都相对站点根目录（SW 所在位置）解析，兼容 user.github.io/IconsHub/ 子路径部署。
+// v3：图标改为网络优先（no-cache 条件校验），避免删除后同名重传仍命中旧缓存；离线才回退本地缓存。
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `iconshub-static-${CACHE_VERSION}`;
 const ICON_CACHE = `iconshub-icons-${CACHE_VERSION}`;
 const DATA_CACHE = `iconshub-data-${CACHE_VERSION}`;
@@ -35,19 +36,21 @@ self.addEventListener('fetch', (event) => {
   // 只处理同源请求（CDN、字体等跨域资源交给浏览器 / CDN 自己缓存）
   if (url.origin !== self.location.origin) return;
 
-  // 图片资源：缓存优先，后台顺带更新，离线时回退占位图
+  // 图片资源：网络优先并强制条件校验（no-cache），同名文件被替换后立即展示新内容；
+  // 只有离线 / 网络失败时才回退图标缓存，缓存也没有时返回占位图。
   if (request.destination === 'image' || IMAGE_PATTERN.test(url.pathname)) {
     event.respondWith(
       caches.open(ICON_CACHE).then(async (cache) => {
-        const cached = await cache.match(request);
-        const network = fetch(request).then((response) => {
-          if (response && response.status === 200) cache.put(request, response.clone());
+        try {
+          // no-cache 不等于不缓存：会向服务端 / Pages 边缘节点携带 ETag 校验，旧的 max-age 响应不会直接遮住新版本
+          const response = await fetch(request, { cache: 'no-cache' });
+          if (response && response.status === 200) await cache.put(request, response.clone());
           return response;
-        }).catch(() => null);
-        if (cached) return cached; // 同时后台更新缓存（network 已处理失败）
-        const response = await network;
-        if (response) return response;
-        return new Response(FALLBACK_SVG, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } });
+        } catch (error) {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+          return new Response(FALLBACK_SVG, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } });
+        }
       })
     );
     return;
