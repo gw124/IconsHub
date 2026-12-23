@@ -954,6 +954,26 @@
       "ext": ".png"
     },
     {
+      "name": "Fingerprint_奶白",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_白底",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_矢量",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "Fingerprint_透明",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Iptv",
       "type": "png",
       "ext": ".png"
@@ -992,6 +1012,26 @@
       "name": "Myicon",
       "type": "svg",
       "ext": ".svg"
+    },
+    {
+      "name": "QR_Code",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_C",
+      "type": "png",
+      "ext": ".png"
     },
     {
       "name": "SpiralBall",
