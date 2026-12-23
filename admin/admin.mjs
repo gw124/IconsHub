@@ -5,7 +5,7 @@
  *       push 自动触发原有 build.yml 重新构建并部署到 Web 分支，全程不需要到 GitHub 网页操作。
  * 功能：
  *   - 上传图标：public/icon/<分类>/<文件>（单批最多 20 个，同名自动追加 -2/-3），提交后自动扫描 db.json 并发布；
- *   - 图标管理：按分类查看现有图标，可重命名（同一提交复制 blob 到新路径并删除旧路径）、勾选后批量删除（Git tree 中 sha 置 null，可在历史中恢复）；
+ *   - 图标管理：按分类查看现有图标，可重命名（同一提交复制 blob 到新路径并删除旧路径）、勾选后批量删除（Git tree 中 sha 置 null，可在历史中恢复）；内置“刷新内容”重新读取仓库并清理本站缓存；
  *   - 站点设置：标题/描述、页脚、版权起始年份、默认复制线路与 CDN 地址；
  *   - 字体：四个区域在线/自定义字体；页脚：第二行社交链接。
  */
@@ -921,7 +921,7 @@ function closeIconPicker() {
 function updateActionButtons() {
   const saveBtn = $('save-settings-btn'); if (saveBtn) saveBtn.disabled = state.busy;
   const uploadBtn = $('upload-btn'); if (uploadBtn) uploadBtn.disabled = state.busy || state.queue.length === 0;
-  const refreshBtn = $('refresh-btn'); if (refreshBtn) refreshBtn.disabled = state.busy;
+  document.querySelectorAll('#refresh-btn, #library-refresh-btn').forEach((button) => { button.disabled = state.busy; });
   const fileInput = $('file-input'); if (fileInput) fileInput.disabled = state.busy;
   const categorySelect = $('category-select'); if (categorySelect) categorySelect.disabled = state.busy || state.categorySavedNames.length === 0;
   const addCategoryBtn = $('add-category-btn'); if (addCategoryBtn) addCategoryBtn.disabled = state.busy;
@@ -1458,12 +1458,26 @@ function bindEvents() {
     document.querySelectorAll('#icon-library .delete-check').forEach((box) => { box.checked = event.target.checked; });
     updateActionButtons();
   });
-  $('refresh-btn').addEventListener('click', async () => {
+  // 顶部“刷新内容”与图标管理内的同名按钮共用一个动作：重新读取仓库，并尽力清理本站浏览器缓存
+  async function refreshAdminContent() {
     if (state.busy) return;
     setBusy(true);
-    try { await loadWorkspace(state.activeTab === 'upload' ? $('category-select').value : null); showBanner(`已刷新 ${REPO.branch} 分支内容`, 'info'); }
-    catch (error) { explainFailure(error); } finally { setBusy(false); }
-  });
+    let cacheCleared = false;
+    try {
+      if ('caches' in window) {
+        try {
+          const names = await caches.keys();
+          const own = names.filter((name) => name.startsWith('iconshub-'));
+          await Promise.all(own.map((name) => caches.delete(name)));
+          cacheCleared = own.length > 0;
+        } catch (error) { console.warn('清理浏览器站点缓存失败：', errorMessage(error)); }
+      }
+      await loadWorkspace(state.activeTab === 'upload' ? $('category-select').value : null);
+      showBanner(`已刷新 ${REPO.branch} 分支内容${cacheCleared ? '并清理本站浏览器缓存' : ''}`, 'info');
+    } catch (error) { explainFailure(error); } finally { setBusy(false); }
+  }
+  $('refresh-btn').addEventListener('click', refreshAdminContent);
+  $('library-refresh-btn').addEventListener('click', refreshAdminContent);
   $('footer-second-line-enabled').addEventListener('change', (event) => {
     state.footerDraft.secondLineEnabled = event.target.checked;
   });

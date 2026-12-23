@@ -50,6 +50,9 @@
           <a v-if="showToolbarSettings" href="admin/#site" class="toolbar-settings" data-toolbar-settings title="打开 IconsHub 后台站点设置" aria-label="打开后台站点设置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </a>
+          <button type="button" class="theme-refresh" :class="{ 'is-refreshing': refreshingCache }" data-cache-refresh :disabled="refreshingCache" :title="refreshingCache ? '正在刷新缓存…' : '刷新站点缓存并重新加载图标'" :aria-label="refreshingCache ? '正在刷新缓存' : '刷新站点缓存并重新加载图标'" @click="refreshSiteCache">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"/><path d="M20 20v-4h-4"/></svg>
+          </button>
           <button type="button" class="theme-toggle" :class="`is-${themePreference}`" data-theme-toggle :data-theme-preference="themePreference" :data-theme-active="effectiveTheme" :title="themeButtonTitle" :aria-label="themeButtonTitle" @click="cycleTheme">
             <svg v-if="themePreference === 'light'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5 17 7M7 17l-1.5 1.5"/></svg>
             <svg v-else-if="themePreference === 'dark'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.1A8.8 8.8 0 0 1 9.9 3.5 8.8 8.8 0 1 0 20.5 14.1Z"/></svg>
@@ -245,6 +248,7 @@ const mode = ref<CopyMode>(isModeAvailable(initialMode) ? initialMode : 'direct'
 const copiedKey = ref('');
 const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
+const refreshingCache = ref(false);
 const adminLoggedIn = ref(false);
 /** 是否已通过 GitHub /user 验证为白名单管理员；仅验证通过且已登录时才显示隐藏分类 */
 const adminVerified = ref(false);
@@ -494,6 +498,43 @@ async function copyIcon(category: string, item: IconItem): Promise<void> {
   } catch (error) {
     console.warn('复制图标链接失败:', error);
     showToast('复制失败，请检查浏览器的剪贴板权限后重试', 'error');
+  }
+}
+
+/**
+ * 首页手动刷新缓存：清理本站 Cache Storage，强制绕过浏览器 HTTP 缓存重新读取 db.json 与全部图标，
+ * 让同名替换的新文件立即可见；完成后重载页面。离线时直接提示，不破坏现有离线缓存。
+ */
+async function refreshSiteCache(): Promise<void> {
+  if (refreshingCache.value) return;
+  if (navigator.onLine === false) { showToast('当前处于离线状态，无法刷新缓存', 'error'); return; }
+  refreshingCache.value = true;
+  try {
+    if ('caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(names.filter((name) => name.startsWith('iconshub-')).map((name) => caches.delete(name)));
+    }
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration) await registration.update().catch(() => undefined);
+    }
+    // cache: 'reload' 强制向服务器（或 Pages 边缘节点）重新验证，不直接使用旧的 max-age 响应
+    const response = await fetch(new URL('db.json', document.baseURI).href, { cache: 'reload' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const fresh = normaliseDb(await response.json());
+    const urls = Array.from(new Set([...Object.keys(rawData.value), ...Object.keys(fresh)].flatMap((category) => [...(rawData.value[category] || []), ...(fresh[category] || [])].map((item) => directIconUrl(category, item)))));
+    await Promise.allSettled(urls.map((url) => fetch(url, { cache: 'reload' })));
+    rawData.value = fresh;
+    currentCatalogSignature = catalogSignature(fresh);
+    pendingCatalog = null;
+    updateInfo.value = null;
+    copiedKey.value = '';
+    failedKeys.clear();
+    window.location.reload();
+  } catch (error) {
+    refreshingCache.value = false;
+    console.warn('刷新站点缓存失败:', error);
+    showToast('刷新缓存失败，请检查网络连接后重试', 'error');
   }
 }
 
@@ -955,6 +996,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-settings,
+.theme-refresh,
 .theme-toggle {
   flex: none;
   display: inline-flex;
@@ -971,12 +1013,15 @@ onBeforeUnmount(() => {
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-/* 登录后设置齿轮与主题按钮紧挨成一组，两者间距仅 2px；未登录时主题按钮单独显示 */
-.toolbar-settings + .theme-toggle {
+/* 工具栏图标紧挨成组：相邻按钮间距仅 2px；未登录时刷新与主题按钮同样紧邻 */
+.toolbar-settings + .theme-refresh,
+.toolbar-settings + .theme-toggle,
+.theme-refresh + .theme-toggle {
   margin-left: -8px;
 }
 
 .toolbar-settings svg,
+.theme-refresh svg,
 .theme-toggle svg {
   flex: none;
   width: 20px;
@@ -985,6 +1030,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-settings:hover,
+.theme-refresh:hover:not(:disabled),
 .theme-toggle:hover {
   background: var(--hover-bg);
   color: var(--ink);
@@ -994,14 +1040,32 @@ onBeforeUnmount(() => {
   transform: rotate(35deg);
 }
 
+.theme-refresh:hover:not(:disabled) svg {
+  transform: rotate(45deg);
+}
+
 .theme-toggle:hover svg {
   transform: scale(1.08);
 }
 
+.theme-refresh:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.theme-refresh.is-refreshing svg {
+  animation: cache-spin 0.8s linear infinite;
+}
+
 .toolbar-settings:focus-visible,
+.theme-refresh:focus-visible,
 .theme-toggle:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@keyframes cache-spin {
+  to { transform: rotate(360deg); }
 }
 
 .segment:hover {

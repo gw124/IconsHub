@@ -263,8 +263,11 @@
                 </div>
                 <section class="card form-card">
                     <div class="section-head">
-                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；点击图标右侧“重命名”可原地修改文件名（扩展名保持不变），勾选需要删除的图标后点击右上角按钮。</p></div>
-                        <button type="button" id="delete-btn" class="btn btn-danger" disabled>删除所选图标</button>
+                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；点击图标右侧“重命名”可原地修改文件名（扩展名保持不变），勾选需要删除的图标后点击右上角按钮。删除后可点“刷新内容”重新读取仓库并清理本站缓存。</p></div>
+                        <div class="library-actions">
+                            <button type="button" id="library-refresh-btn" class="btn btn-secondary btn-refresh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>刷新内容</button>
+                            <button type="button" id="delete-btn" class="btn btn-danger" disabled>删除所选图标</button>
+                        </div>
                     </div>
                     <div class="library-toolbar">
                         <label class="select-all-control" for="select-all-media">
