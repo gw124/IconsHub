@@ -440,7 +440,11 @@ const hasSecondLine = computed(() => config.footerLinks.length > 0 || config.adm
 const showLogin = computed(() => !config.localMode && config.admin.visible && !(config.admin.oauthReady && adminLoggedIn.value));
 const showAdminTools = computed(() => config.localMode || (config.admin.visible && config.admin.oauthReady && adminLoggedIn.value));
 /** 分类筛选框右侧竖线后的纯齿轮设置图标：Docker 本地版直接可用；Pages 版要求已登录且通过 GitHub 管理员校验，普通访客完全不渲染。 */
-const showToolbarSettings = computed(() => showAdminTools.value && (config.localMode || adminVerified.value));
+/**
+ * 工具栏齿轮只跟随本地登录态（与页脚 Settings 一致），不等待 /user 校验，也不因校验接口限流、超时或离线而消失。
+ * 隐藏分类仍使用更严格的 canViewHiddenCategories（必须通过 GitHub 管理员校验），两者互不降低安全性。
+ */
+const showToolbarSettings = computed(() => showAdminTools.value);
 
 function formatCategoryTitle(category: string): string {
   return localCategoryTitles.value[category] || config.categoryTitles[category] || category;
