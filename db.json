@@ -994,21 +994,6 @@
       "ext": ".svg"
     },
     {
-      "name": "QR_Code",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "QR_Code_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "QR_Code_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "SpiralBall",
       "type": "png",
       "ext": ".png"
