@@ -690,3 +690,7 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .media-rename-cancel { border: 1px solid #d5e0ec; background: #fff; color: #4e657d; }
 .media-rename-cancel:hover:not(:disabled) { background: #eef4fa; color: #243f5a; }
 @media (max-width: 700px) { .media-row.is-renaming { flex-wrap: wrap; } .media-rename-actions { width: 100%; justify-content: flex-end; } }
+
+/* 图标管理标题右侧：刷新内容 + 删除所选 */
+.library-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.library-actions .btn { white-space: nowrap; }
