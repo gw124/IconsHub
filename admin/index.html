@@ -81,7 +81,19 @@
                         <div class="form-row">
                             <label for="category-select">上传到分类</label>
                             <select id="category-select"></select>
-                            <small class="muted">这里选择的是<strong>之后新加入队列的文件</strong>所用分类；切换它不会改变已经在队列里的文件。每个文件下方仍可单独选择其它分类，同一批可分别上传到不同分类。需要新分类请先到「分类管理」创建。</small>
+                            <small class="muted">这里选择的是<strong>之后新加入队列的文件</strong>所用分类；切换它不会改变已经在队列里的文件。选择「＋ 新建分类…」并在下方填写名称/文件夹名后，新加入的文件默认进入该新分类；每个文件下方仍可单独选择已有分类或新建分类，同一批可混合上传，无需先到「分类管理」保存发布。</small>
+                        </div>
+                        <div id="new-category-row" class="new-category-grid" hidden>
+                            <div class="form-row">
+                                <label for="new-category-title">新分类名称（显示标题）</label>
+                                <input id="new-category-title" type="text" maxlength="120" placeholder="例如：Media Server - 媒体服务" autocomplete="off">
+                                <small class="muted">首页、分类筛选和上传下拉框显示这个名称。可直接输入“英文名 - 中文名”，下方自动提取 GitHub 文件夹名；留空则使用文件夹名。</small>
+                            </div>
+                            <div class="form-row">
+                                <label for="new-category-name">GitHub 文件夹名 / 链接路径 <span id="new-category-folder-mode" class="folder-mode-badge">自动提取</span></label>
+                                <input id="new-category-name" type="text" maxlength="80" placeholder="例如：Media Server" autocomplete="off" autocapitalize="off" spellcheck="false">
+                                <small class="muted">实际目录为 <code>public/icon/&lt;文件夹名&gt;/</code>。标题输入“名称 - 说明”时自动取前面的名称作为文件夹名，也可手动修改；手动改过不再自动覆盖。新分类标题与图标在同一次提交中发布。</small>
+                            </div>
                         </div>
                         <label id="drop-zone" class="drop-zone" for="file-input">
                             <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.svg,.webp,.ico">
