@@ -136,46 +136,74 @@ export function reorderCategoryEntry(entries, draggedName, targetName, placeAfte
   return next;
 }
 
-/* ------------------------------------------------------------------ 分类隐藏（仅界面可见性，不是访问控制） */
+/* ------------------------------------------------------------------ 分类可见性（仅前台界面，不是访问控制） */
+/*
+ * category-visibility.json v2：
+ *   { "version": 2, "adminOnly": ["仅管理员可见"], "hidden": ["完全隐藏"] }
+ * - adminOnly：未登录访客看不到；已登录管理员可见。
+ * - hidden：包括管理员在内的任何访客都看不到（后台图标管理仍可维护）。
+ * 兼容旧版 { "hidden": [...] }：旧 hidden 的语义是“仅登录后可见”，解析时自动迁移为 adminOnly。
+ */
 
 export const CATEGORY_VISIBILITY_PATH = 'category-visibility.json';
+export const CATEGORY_VISIBILITY_VERSION = 2;
 
-/** 解析 category-visibility.json：{ "hidden": ["分类文件夹名", ...] }；未知/重复条目宽松去重，类型错误拒绝。 */
+function parseVisibilityNames(value, label) {
+  if (!Array.isArray(value)) throw new Error(`category-visibility.json 的 ${label} 必须是数组`);
+  const names = [];
+  const seen = new Set();
+  for (const item of value) {
+    if (typeof item !== 'string' || !item.trim()) throw new Error(`category-visibility.json 的 ${label} 只能包含非空分类名`);
+    const name = sanitizeIconCategory(item);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  return names;
+}
+
+/** 解析 category-visibility.json，返回 { adminOnly: string[], hidden: string[] }；旧格式自动兼容。 */
 export function parseCategoryVisibility(text) {
   let raw;
   try { raw = JSON.parse(String(text)); }
   catch (error) { throw new Error(`category-visibility.json 不是合法 JSON：${error.message}`); }
   if (!isPlainObject(raw)) throw new Error('category-visibility.json 顶层必须是对象');
-  if (!Array.isArray(raw.hidden)) throw new Error('category-visibility.json 的 hidden 必须是数组');
-  const hidden = [];
-  const seen = new Set();
-  for (const item of raw.hidden) {
-    if (typeof item !== 'string' || !item.trim()) throw new Error('category-visibility.json 的 hidden 只能包含非空分类名');
-    const name = sanitizeIconCategory(item);
-    if (seen.has(name)) continue;
-    seen.add(name);
-    hidden.push(name);
+  if (raw.version !== undefined && raw.version !== CATEGORY_VISIBILITY_VERSION) throw new Error('category-visibility.json 的 version 仅支持 2');
+  const modern = raw.version === CATEGORY_VISIBILITY_VERSION || Object.prototype.hasOwnProperty.call(raw, 'adminOnly');
+  let adminOnly;
+  let hidden;
+  if (modern) {
+    adminOnly = parseVisibilityNames(raw.adminOnly ?? [], 'adminOnly');
+    hidden = parseVisibilityNames(raw.hidden ?? [], 'hidden');
+  } else {
+    // 旧版只有 hidden 数组：语义是管理员可见，不是完全隐藏
+    if (!Array.isArray(raw.hidden)) throw new Error('category-visibility.json 的 hidden 必须是数组');
+    adminOnly = parseVisibilityNames(raw.hidden, 'hidden');
+    hidden = [];
   }
-  return hidden;
+  const adminSet = new Set(adminOnly);
+  const overlap = hidden.find((name) => adminSet.has(name));
+  if (overlap) throw new Error(`category-visibility.json 中分类“${overlap}”不能同时设为仅管理员可见和完全隐藏`);
+  return { adminOnly, hidden };
 }
 
-/** 2 空格缩进 JSON + 末尾换行；只保存当前草稿中开启隐藏的分类，顺序跟随手动分类顺序。 */
-export function serializeCategoryVisibility(hiddenNames) {
-  if (!Array.isArray(hiddenNames)) throw new Error('隐藏分类列表格式无效');
-  const hidden = [];
-  const seen = new Set();
-  for (const item of hiddenNames) {
-    if (typeof item !== 'string' || !item.trim()) throw new Error('隐藏分类名不能为空');
-    const name = sanitizeIconCategory(item);
-    if (seen.has(name)) continue;
-    seen.add(name);
-    hidden.push(name);
-  }
-  return JSON.stringify({ hidden }, null, 2) + '\n';
+/** 生成稳定的 v2 JSON：总是写出 version / adminOnly / hidden 三个字段，名称去重且保持传入顺序。 */
+export function serializeCategoryVisibility(visibility) {
+  if (!isPlainObject(visibility)) throw new Error('分类可见性格式无效');
+  const adminOnly = parseVisibilityNames(visibility.adminOnly ?? [], 'adminOnly');
+  const hidden = parseVisibilityNames(visibility.hidden ?? [], 'hidden');
+  const adminSet = new Set(adminOnly);
+  const overlap = hidden.find((name) => adminSet.has(name));
+  if (overlap) throw new Error(`分类“${overlap}”不能同时设为仅管理员可见和完全隐藏`);
+  return JSON.stringify({ version: CATEGORY_VISIBILITY_VERSION, adminOnly, hidden }, null, 2) + '\n';
 }
 
-/** 给分类条目附加 hidden 布尔标记（不修改原数组/原对象）。 */
-export function applyHiddenFlags(entries, hiddenNames = []) {
-  const hidden = new Set(hiddenNames);
-  return (entries || []).map((entry) => ({ ...entry, hidden: hidden.has(entry.name) }));
+/** 给分类条目附加三态 visibility: 'public' | 'adminOnly' | 'hidden'（不修改原条目）。 */
+export function applyVisibilityFlags(entries, visibility = {}) {
+  const adminOnly = new Set(Array.isArray(visibility.adminOnly) ? visibility.adminOnly : []);
+  const hidden = new Set(Array.isArray(visibility.hidden) ? visibility.hidden : []);
+  return (entries || []).map((entry) => ({
+    ...entry,
+    visibility: hidden.has(entry.name) ? 'hidden' : adminOnly.has(entry.name) ? 'adminOnly' : 'public',
+  }));
 }
