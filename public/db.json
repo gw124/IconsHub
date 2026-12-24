@@ -26,11 +26,6 @@
       "ext": ".png"
     },
     {
-      "name": "2FA",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Alicloud",
       "type": "png",
       "ext": ".png"
