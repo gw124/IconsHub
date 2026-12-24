@@ -52,7 +52,7 @@ import {
   parseSiteConfig,
   serializeSiteConfig,
 } from './lib/settings.mjs?v=72958dfec0f6';
-import { buildCdnBasePresets } from './lib/cdn-presets.mjs?v=76d3765affba';
+import { buildCdnBasePresets } from './lib/cdn-presets.mjs?v=b34e547b72e9';
 import {
   MAX_FOOTER_LINKS,
   defaultFooterSocial,
