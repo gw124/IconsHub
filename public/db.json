@@ -880,6 +880,108 @@
       "ext": ".png"
     }
   ],
+  "Synology NAS": [
+    {
+      "name": "Synology-Audio",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Cam",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Cloud",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-File",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Finder",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Note",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Photo",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Router",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Surveillance-station",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Video",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Chat",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Drive",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-LiveCam",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Mail",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Moments",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Photos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-Secure",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synololgy-VPN",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
   "Personal Assets": [
     {
       "name": "Wen",
