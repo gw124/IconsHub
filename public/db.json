@@ -513,6 +513,11 @@
       "ext": ".png"
     },
     {
+      "name": "Alist",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Autosymlink",
       "type": "png",
       "ext": ".png"
@@ -639,6 +644,21 @@
     },
     {
       "name": "Openlist",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Openlist_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Openwrt_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Openwrt_B",
       "type": "png",
       "ext": ".png"
     },
