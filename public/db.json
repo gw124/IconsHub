@@ -934,6 +934,11 @@
   ],
   "Uncategorized": [
     {
+      "name": "2FA",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Calibreweb",
       "type": "png",
       "ext": ".png"
