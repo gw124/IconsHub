@@ -111,6 +111,11 @@
       "ext": ".png"
     },
     {
+      "name": "DeepSeek_Harness",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Deepseek",
       "type": "png",
       "ext": ".png"
