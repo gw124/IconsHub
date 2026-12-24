@@ -161,6 +161,16 @@
       "ext": ".png"
     },
     {
+      "name": "Finder",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Finder_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Gaodemap",
       "type": "png",
       "ext": ".png"
