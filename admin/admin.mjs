@@ -52,7 +52,7 @@ import {
   parseSiteConfig,
   serializeSiteConfig,
 } from './lib/settings.mjs?v=72958dfec0f6';
-import { buildCdnBasePresets } from './lib/cdn-presets.mjs?v=da14473c9188';
+import { buildCdnBasePresets } from './lib/cdn-presets.mjs?v=76d3765affba';
 import {
   MAX_FOOTER_LINKS,
   defaultFooterSocial,
@@ -667,7 +667,7 @@ function renderCdnBasePresets() {
   const head = el('div', 'cdn-presets-head');
   head.appendChild(el('strong', '', '可用基地址'));
   const desc = el('small', '');
-  desc.append('按当前仓库 ', el('code', '', `${REPO.owner}/${REPO.name}`), ' 与发布分支 ', el('code', '', branch), ' 自动生成；点击地址即可复制，或点「填入」直接使用。');
+  desc.append(el('code', '', `${REPO.owner}/${REPO.name}`), ' @ ', el('code', '', branch));
   head.appendChild(desc);
   host.appendChild(head);
   for (const preset of presets) {
@@ -676,13 +676,11 @@ function renderCdnBasePresets() {
     const main = el('div', 'cdn-preset-main');
     const title = el('div', 'cdn-preset-title');
     title.appendChild(el('span', 'cdn-preset-vendor', preset.vendor));
-    title.appendChild(el('strong', 'cdn-preset-label', preset.label));
     main.appendChild(title);
     const url = el('code', 'cdn-preset-url', preset.url);
     url.title = '点击复制此基地址'; url.tabIndex = 0; url.setAttribute('role', 'button');
-    url.setAttribute('aria-label', `复制 ${preset.vendor} ${preset.label} 基地址`);
+    url.setAttribute('aria-label', `复制 ${preset.vendor} 基地址`);
     main.appendChild(url);
-    main.appendChild(el('small', 'cdn-preset-note', preset.note));
     const actions = el('div', 'cdn-preset-actions');
     const use = el('button', 'cdn-preset-btn', '填入'); use.type = 'button'; use.title = '填入到 CDN 基地址输入框';
     const copy = el('button', 'cdn-preset-btn primary', '复制'); copy.type = 'button'; copy.title = '复制此基地址';
