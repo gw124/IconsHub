@@ -18,7 +18,7 @@ export function buildCdnBasePresets({ owner, repo, branch } = {}) {
   if (!safeOwner || !safeRepo || !safeBranch) throw new Error('生成 CDN 基地址需要 owner、repo 与发布分支');
   const repoPath = `${safeOwner}/${safeRepo}`;
   const branchTag = encodeURIComponent(rawBranch);
-  // 只列常用且已验证的备选线路；默认 jsDelivr 已由留空自动生成，不在这里重复列出。
+  // 只列常用且已验证的 CDN 备选：默认 jsDelivr 由留空自动生成；GitHub Raw 已有独立线路开关，均不在这里重复。
   return [
     {
       id: 'jsdelivr-fastly',
@@ -34,11 +34,6 @@ export function buildCdnBasePresets({ owner, repo, branch } = {}) {
       id: 'statically',
       vendor: 'Statically',
       url: `https://cdn.statically.io/gh/${repoPath}@${branchTag}/icon`,
-    },
-    {
-      id: 'github-raw',
-      vendor: 'GitHub Raw',
-      url: `https://raw.githubusercontent.com/${repoPath}/${safeBranch}/icon`,
     },
   ];
 }
