@@ -61,7 +61,7 @@ export function validateConfig() {
   let categoryTitles = {};
   try { categoryTitles = JSON.parse(fs.readFileSync(path.join(ROOT, 'category-titles.json'), 'utf8')); }
   catch (error) { errors.push(`category-titles.json：${error.message}`); }
-  let categoryVisibility = { hidden: [] };
+  let categoryVisibility = { version: 2, adminOnly: [], hidden: [] };
   try {
     categoryVisibility = JSON.parse(fs.readFileSync(path.join(ROOT, 'category-visibility.json'), 'utf8'));
     parseCategoryVisibility(JSON.stringify(categoryVisibility));
@@ -84,7 +84,7 @@ export function validateConfig() {
   const modeLabel = ({ cdn: 'CDN', direct: '直连', github: 'GitHub Raw' })[runtime.cdn.defaultMode] || runtime.cdn.defaultMode;
   console.log(`   线路：默认 ${modeLabel}；CDN ${runtime.cdn.enabled ? `已启用（${runtime.cdn.baseUrl}）` : '已关闭'}；GitHub Raw ${runtime.githubRaw.enabled ? runtime.githubRaw.baseUrl : '未启用'}`);
   console.log(`   字体：${runtime.fonts.links.length} 个在线样式表 · 4 个区域变量已生成`);
-  console.log(`   分类：${Object.keys(categoryTitles).length} 个标题条目；${runtime.hiddenCategories.length} 个仅登录可见（界面隐藏）`);
+  console.log(`   分类：${Object.keys(categoryTitles).length} 个标题条目；${runtime.adminOnlyCategories.length} 个仅管理员可见；${runtime.hiddenCategories.length} 个完全隐藏（仅前台界面）`);
   return true;
 }
 

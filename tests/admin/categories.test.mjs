@@ -15,7 +15,7 @@ import {
   CATEGORY_VISIBILITY_PATH,
   parseCategoryVisibility,
   serializeCategoryVisibility,
-  applyHiddenFlags,
+  applyVisibilityFlags,
 } from '../../admin/lib/categories.mjs';
 
 const SAVED = [
@@ -155,29 +155,34 @@ test('手动排序：上移/下移交换，拖拽可放到目标前或后，越�
 });
 
 
-test('分类隐藏：解析/序列化 category-visibility.json，校验严格并保持顺序', () => {
+test('分类可见性：category-visibility.json v2 三态解析/序列化，兼容旧版 hidden（迁移为仅管理员可见）', () => {
   assert.equal(CATEGORY_VISIBILITY_PATH, 'category-visibility.json');
-  assert.deepEqual(parseCategoryVisibility('{"hidden":[]}'), []);
-  assert.deepEqual(parseCategoryVisibility('{"hidden":[" Personal Assets ","Media Server","Personal Assets"]}'), ['Personal Assets', 'Media Server']);
-  for (const bad of ['', '{bad', '[]', 'null', '{}', '{"hidden":null}', '{"hidden":"A"}', '{"hidden":[123]}', '{"hidden":["  "]}']) assert.throws(() => parseCategoryVisibility(bad), /category-visibility\.json|隐藏分类名/, bad);
-  assert.equal(serializeCategoryVisibility([]), '{\n  "hidden": []\n}\n');
-  assert.equal(serializeCategoryVisibility(['Media Server', 'Personal Assets', 'Media Server']), '{\n  "hidden": [\n    "Media Server",\n    "Personal Assets"\n  ]\n}\n');
-  assert.deepEqual(parseCategoryVisibility(serializeCategoryVisibility(['xxxxx', '中文分类'])), ['xxxxx', '中文分类']);
+  assert.deepEqual(parseCategoryVisibility('{"hidden":[]}'), { adminOnly: [], hidden: [] });
+  assert.deepEqual(parseCategoryVisibility('{"hidden":[" Personal Assets ","Media Server","Personal Assets"]}'), { adminOnly: ['Personal Assets', 'Media Server'], hidden: [] });
+  const modern = '{"version":2,"adminOnly":[" Personal Assets ","Personal Assets"],"hidden":["Secret Notes","中文分类"]}';
+  assert.deepEqual(parseCategoryVisibility(modern), { adminOnly: ['Personal Assets'], hidden: ['Secret Notes', '中文分类'] });
+  for (const bad of ['', '{bad', '[]', 'null', '{}', '{"hidden":null}', '{"hidden":"A"}', '{"hidden":[123]}', '{"hidden":["  "]}', '{"version":1,"hidden":[]}', '{"version":2,"adminOnly":"A"}', '{"version":2,"hidden":[123]}', '{"version":2,"adminOnly":["Same"],"hidden":["Same"]}']) assert.throws(() => parseCategoryVisibility(bad), /category-visibility\.json|不能同时/, bad);
+  assert.equal(serializeCategoryVisibility({ adminOnly: [], hidden: [] }), '{\n  "version": 2,\n  "adminOnly": [],\n  "hidden": []\n}\n');
+  const text = serializeCategoryVisibility({ adminOnly: ['Media Server', 'Personal Assets', 'Media Server'], hidden: ['Secret Notes', '中文分类'] });
+  assert.deepEqual(parseCategoryVisibility(text), { adminOnly: ['Media Server', 'Personal Assets'], hidden: ['Secret Notes', '中文分类'] });
   assert.throws(() => serializeCategoryVisibility('A'), /格式无效/);
-  assert.throws(() => serializeCategoryVisibility(['']), /不能为空/);
+  assert.throws(() => serializeCategoryVisibility({ adminOnly: [''], hidden: [] }), /非空|不能为空/);
+  assert.throws(() => serializeCategoryVisibility({ adminOnly: ['A'], hidden: ['A'] }), /不能同时/);
 });
 
-test('分类隐藏标记：按真实文件夹名附加 hidden，布尔值切换不影响标题/顺序且不修改原条目', () => {
-  const entries = [{ name: 'Common', title: 'Common - 常用', registered: true }, { name: 'Secret Notes', title: 'Secret Notes - 私密', registered: true }];
-  const marked = applyHiddenFlags(entries, ['Secret Notes', 'Unknown']);
-  assert.deepEqual(marked, [{ name: 'Common', title: 'Common - 常用', registered: true, hidden: false }, { name: 'Secret Notes', title: 'Secret Notes - 私密', registered: true, hidden: true }]);
-  assert.equal('hidden' in entries[1], false);
-  // 保存标题的文件不包含 hidden 字段；隐藏单独写 category-visibility.json
+test('分类可见性标记：三态 public / adminOnly / hidden 不影响标题与顺序且不修改原条目', () => {
+  const entries = [{ name: 'Common', title: 'Common - 常用', registered: true }, { name: 'Personal Assets', title: 'Personal Assets - 个人素材', registered: true }, { name: 'Secret Notes', title: 'Secret Notes - 私密', registered: true }];
+  const marked = applyVisibilityFlags(entries, { adminOnly: ['Personal Assets', 'Unknown'], hidden: ['Secret Notes'] });
+  assert.deepEqual(marked.map((entry) => [entry.name, entry.visibility]), [['Common', 'public'], ['Personal Assets', 'adminOnly'], ['Secret Notes', 'hidden']]);
+  assert.equal('visibility' in entries[1], false);
+  // 标题文件不包含可见性；三态单独写入 category-visibility.json
   const titles = serializeCategoryTitles(marked);
-  assert.equal(titles.includes('hidden'), false);
-  assert.deepEqual(parseCategoryVisibility(serializeCategoryVisibility(marked.filter((e) => e.hidden).map((e) => e.name))), ['Secret Notes']);
-  // 新增分类保留已有隐藏标记，新分类默认未隐藏
+  assert.equal(titles.includes('visibility'), false);
+  const visibility = { adminOnly: marked.filter((e) => e.visibility === 'adminOnly').map((e) => e.name), hidden: marked.filter((e) => e.visibility === 'hidden').map((e) => e.name) };
+  assert.deepEqual(parseCategoryVisibility(serializeCategoryVisibility(visibility)), { adminOnly: ['Personal Assets'], hidden: ['Secret Notes'] });
+  // 新增分类保留已有可见性，新分类默认 public
   const added = addCategoryEntry(marked, 'New Cat', 'New Cat - 新分类');
-  assert.equal(added.entries.find((e) => e.name === 'Secret Notes').hidden, true);
-  assert.equal(Boolean(added.entries.find((e) => e.name === 'New Cat').hidden), false);
+  assert.equal(added.entries.find((e) => e.name === 'Secret Notes').visibility, 'hidden');
+  assert.equal(added.entries.find((e) => e.name === 'Personal Assets').visibility, 'adminOnly');
+  assert.equal(added.entries.find((e) => e.name === 'New Cat').visibility, undefined, '新条目由下次 applyVisibilityFlags 默认为 public');
 });

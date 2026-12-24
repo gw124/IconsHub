@@ -238,8 +238,9 @@ export function buildSiteRuntimeConfig(rawConfig, { env = {}, iconData = {}, pac
       };
     })(),
     categoryTitles: normaliseCategoryTitles(categoryTitles),
-    // 仅界面隐藏：列出 category-visibility.json 中标记 hidden 的真实分类文件夹名
-    hiddenCategories: localMode ? [] : normaliseHiddenCategories(categoryVisibility),
+    // 仅前台界面可见性（公开仓库数据本身仍是公开的）：完全隐藏对所有人（含管理员）生效；仅管理员可见只对未登录访客隐藏。Docker 本地版全部公开。
+    hiddenCategories: localMode ? [] : normaliseCategoryVisibility(categoryVisibility).hidden,
+    adminOnlyCategories: localMode ? [] : normaliseCategoryVisibility(categoryVisibility).adminOnly,
   };
 }
 
@@ -254,18 +255,39 @@ export function normaliseCategoryTitles(raw) {
 }
 
 
-/** 分类隐藏名单：category-visibility.json → { hidden: string[] }；只保留非空字符串并去重（保持顺序）。 */
-export function normaliseHiddenCategories(rawVisibility) {
+/**
+ * 宽松解析分类前台可见性，返回 { adminOnly, hidden }。
+ * v2：{ version: 2, adminOnly: [...], hidden: [...] }；旧版仅 hidden 数组按历史语义归入 adminOnly。
+ * 只保留非空字符串、去重、保持顺序；同时出现在两组时完全隐藏优先。
+ */
+export function normaliseCategoryVisibility(rawVisibility) {
   const source = isPlainObject(rawVisibility) ? rawVisibility : {};
-  if (!Array.isArray(source.hidden)) return [];
-  const hidden = [];
-  const seen = new Set();
-  for (const item of source.hidden) {
-    if (typeof item !== 'string') continue;
-    const name = item.trim();
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-    hidden.push(name);
-  }
-  return hidden;
+  const modern = source.version === 2 || Object.prototype.hasOwnProperty.call(source, 'adminOnly');
+  const readNames = (value) => {
+    if (!Array.isArray(value)) return [];
+    const names = [];
+    const seen = new Set();
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      const name = item.trim();
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      names.push(name);
+    }
+    return names;
+  };
+  const adminOnly = readNames(modern ? source.adminOnly : source.hidden);
+  const adminSet = new Set(adminOnly);
+  const hidden = readNames(modern ? source.hidden : []).filter((name) => !adminSet.has(name));
+  return { adminOnly, hidden };
+}
+
+/** 完全隐藏名单（任何人不可见）：返回 hidden 数组。 */
+export function normaliseHiddenCategories(rawVisibility) {
+  return normaliseCategoryVisibility(rawVisibility).hidden;
+}
+
+/** 仅管理员可见名单：未登录访客隐藏，管理员登录后显示。 */
+export function normaliseAdminOnlyCategories(rawVisibility) {
+  return normaliseCategoryVisibility(rawVisibility).adminOnly;
 }

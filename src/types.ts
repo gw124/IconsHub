@@ -23,8 +23,10 @@ export interface SiteRuntimeConfig {
   /** GitHub Raw：直接读取内容分支 public/icon 下的原始文件；Docker 本地模式不启用 */
   githubRaw: { enabled: boolean; baseUrl: string; branch: string };
   categoryTitles: Record<string, string>;
-  /** 仅管理员登录可见的分类（真实文件夹名）；这是界面隐藏，不是访问控制 */
+  /** 完全隐藏的分类（真实文件夹名）：包括管理员在内前台任何访客都不可见；仅界面隐藏，不是访问控制 */
   hiddenCategories: string[];
+  /** 仅管理员可见的分类（真实文件夹名）：未登录访客看不到，本地登录态的管理员可见 */
+  adminOnlyCategories: string[];
 }
 
 export type FontRegion = 'header' | 'cards' | 'global' | 'footer';

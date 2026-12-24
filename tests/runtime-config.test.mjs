@@ -12,6 +12,8 @@ import {
   renderFooterIcon,
   normaliseCategoryTitles,
   normaliseHiddenCategories,
+  normaliseAdminOnlyCategories,
+  normaliseCategoryVisibility,
 } from '../scripts/lib/runtime-config.mjs';
 import { parseSiteConfig } from '../admin/lib/settings.mjs';
 
@@ -100,11 +102,13 @@ test('Docker 本地模式：环境变量强制只直连、隐藏全不生效、�
   assert.equal(local.admin.visible, true); assert.equal(local.admin.oauthReady, false); assert.equal(local.admin.loginHref, 'admin/');
   assert.deepEqual(local.cdn, { enabled: false, baseUrl: '', defaultMode: 'direct' });
   assert.deepEqual(local.hiddenCategories, []);
+  assert.deepEqual(local.adminOnlyCategories, []);
   assert.equal(local.categoryTitles['Personal Assets'], 'Personal Assets - 个人素材');
   const pages = buildSiteRuntimeConfig(repoConfig, { env: {}, iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets'] } });
   assert.equal(pages.localMode, false);
   assert.equal(pages.cdn.enabled, true);
-  assert.deepEqual(pages.hiddenCategories, ['Personal Assets']);
+  assert.deepEqual(pages.hiddenCategories, [], '旧版 hidden 不应被误当成完全隐藏');
+  assert.deepEqual(pages.adminOnlyCategories, ['Personal Assets'], '旧版 hidden 自动迁移为仅管理员可见');
 });
 
 test('关闭 CDN：运行配置只允许直连，强制 defaultMode=direct 且不输出 CDN 基地址；重新启用恢复原设置', () => {
@@ -210,14 +214,21 @@ test('运行配置传递 favicon 链接：远程地址规范化、相对路径�
 });
 
 
-test('隐藏分类：category-visibility.json 写入运行配置；只保留非空字符串、去重保序，不影响 db/categoryTitles', () => {
+test('分类可见性：完全隐藏与仅管理员可见分别写入运行配置，宽松去重保序，旧格式自动迁移', () => {
   assert.deepEqual(normaliseHiddenCategories(undefined), []);
   assert.deepEqual(normaliseHiddenCategories({}), []);
   assert.deepEqual(normaliseHiddenCategories({ hidden: 'Secret' }), []);
-  assert.deepEqual(normaliseHiddenCategories({ hidden: ['Personal Assets', ' Personal Assets ', 'Secret', '', 123, null, '中文分类'] }), ['Personal Assets', 'Secret', '中文分类']);
-  const runtime = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets', 'Media Server'] } });
-  assert.deepEqual(runtime.hiddenCategories, ['Personal Assets', 'Media Server']);
+  // 旧版只有 hidden：历史上是“未登录隐藏、管理员可见”，迁移为 adminOnly，绝不能变成对管理员也完全隐藏
+  assert.deepEqual(normaliseCategoryVisibility({ hidden: ['Personal Assets', ' Personal Assets ', 'Secret', '', 123, null, '中文分类'] }), { adminOnly: ['Personal Assets', 'Secret', '中文分类'], hidden: [] });
+  assert.deepEqual(normaliseAdminOnlyCategories({ hidden: ['Personal Assets'] }), ['Personal Assets']);
+  // v2：完全隐藏优先于 adminOnly（重叠时不会误放行）
+  assert.deepEqual(normaliseCategoryVisibility({ version: 2, adminOnly: ['Admin Cat', 'Overlap'], hidden: ['Secret', 'Secret', '中文分类', 'Overlap', 123] }), { adminOnly: ['Admin Cat', 'Overlap'], hidden: ['Secret', '中文分类'] });
+  const runtime = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles, categoryVisibility: { version: 2, adminOnly: ['Personal Assets'], hidden: ['Secret Notes'] } });
+  assert.deepEqual(runtime.hiddenCategories, ['Secret Notes']);
+  assert.deepEqual(runtime.adminOnlyCategories, ['Personal Assets']);
   assert.equal(runtime.categoryTitles['Personal Assets'], 'Personal Assets - 个人素材', '标题与显示设置保持不变');
+  const legacy = buildSiteRuntimeConfig(repoConfig, { iconData, categoryTitles, categoryVisibility: { hidden: ['Personal Assets', 'Media Server'] } });
+  assert.deepEqual(legacy.adminOnlyCategories, ['Personal Assets', 'Media Server']); assert.deepEqual(legacy.hiddenCategories, []);
   // 后台的公开白名单随运行配置输出（Client ID / Worker 地址仍不进入前台）
   const withAuth = buildSiteRuntimeConfig(repoConfig, { env: { ICONSHUB_ADMIN_CLIENT_ID: 'id', ICONSHUB_ADMIN_WORKER_URL: 'https://worker.example', ICONSHUB_ADMIN_USERS: '@GWen124,Helper' }, iconData });
   assert.deepEqual(withAuth.admin.adminUsers, ['GWen124', 'Helper']);

@@ -119,7 +119,7 @@
         <section v-for="category in displayedCategories" :key="category" class="category" :aria-label="formatCategoryTitle(category)">
           <div class="category-head">
             <h2 class="category-title">{{ formatCategoryTitle(category) }}</h2>
-            <span v-if="!config.localMode && hiddenCategoryNames.has(category)" class="category-private-badge" title="此分类已隐藏，仅登录管理员可见">仅登录可见</span>
+            <span v-if="!config.localMode && adminOnlyCategoryNames.has(category)" class="category-private-badge" title="此分类仅管理员可见">仅管理员可见</span>
             <span class="category-count">{{ filtered[category].length }}</span>
             <span class="category-line" aria-hidden="true"></span>
           </div>
@@ -250,8 +250,6 @@ const failedKeys = reactive(new Set<string>());
 const showBacktop = ref(false);
 const refreshingCache = ref(false);
 const adminLoggedIn = ref(false);
-/** 是否已通过 GitHub /user 验证为白名单管理员；仅验证通过且已登录时才显示隐藏分类 */
-const adminVerified = ref(false);
 const updateInfo = ref<CatalogUpdateInfo | null>(null);
 /** Docker 本地版动态分类标题（云端新增分类写入本地 /data，无需重建镜像）；Pages 版保持空并使用构建期标题 */
 const localCategoryTitles = ref<Record<string, string>>({});
@@ -294,14 +292,20 @@ function onSystemThemeChange(event: MediaQueryListEvent): void { systemPrefersDa
 
 const copyrightYear = formatCopyrightYear(config.copyright);
 const modeName = computed(() => (mode.value === 'cdn' ? 'CDN' : mode.value === 'github' ? 'GitHub' : '直连'));
+/** 完全隐藏：任何前台访客（包括管理员）都不可见。 */
 const hiddenCategoryNames = new Set(Array.isArray(config.hiddenCategories) ? config.hiddenCategories : []);
-const canViewHiddenCategories = computed(() => config.admin.oauthReady && adminLoggedIn.value && adminVerified.value);
-/** 按访客身份过滤后的目录：未验证的管理员会话与普通访客只拿到公开分类。 */
+/** 仅管理员可见：根据本地登录态决定，不再等待 GitHub /user 异步校验，避免重新打开页面或接口限流时消失。 */
+const adminOnlyCategoryNames = new Set(Array.isArray(config.adminOnlyCategories) ? config.adminOnlyCategories : []);
+const canViewAdminOnlyCategories = computed(() => config.admin.oauthReady && adminLoggedIn.value);
+const hasRestrictedCategories = computed(() => hiddenCategoryNames.size > 0 || adminOnlyCategoryNames.size > 0);
+/** 按访客身份过滤后的目录：完全隐藏始终剔除；仅管理员可见只对已登录管理员放行。 */
 const visibleData = computed<IconMap>(() => {
-  if (!hiddenCategoryNames.size || canViewHiddenCategories.value) return rawData.value;
+  if (!hasRestrictedCategories.value) return rawData.value;
   const result: IconMap = {};
   for (const [category, items] of Object.entries(rawData.value)) {
-    if (!hiddenCategoryNames.has(category)) result[category] = items;
+    if (hiddenCategoryNames.has(category)) continue;
+    if (adminOnlyCategoryNames.has(category) && !canViewAdminOnlyCategories.value) continue;
+    result[category] = items;
   }
   return result;
 });
@@ -405,10 +409,12 @@ function applyCatalogUpdate(): void {
 }
 
 function filterCatalogForViewer(data: IconMap): IconMap {
-  if (!hiddenCategoryNames.size || canViewHiddenCategories.value) return data;
+  if (!hasRestrictedCategories.value) return data;
   const result: IconMap = {};
   for (const [category, items] of Object.entries(data)) {
-    if (!hiddenCategoryNames.has(category)) result[category] = items;
+    if (hiddenCategoryNames.has(category)) continue;
+    if (adminOnlyCategoryNames.has(category) && !canViewAdminOnlyCategories.value) continue;
+    result[category] = items;
   }
   return result;
 }
@@ -442,7 +448,7 @@ const showAdminTools = computed(() => config.localMode || (config.admin.visible 
 /** 分类筛选框右侧竖线后的纯齿轮设置图标：Docker 本地版直接可用；Pages 版要求已登录且通过 GitHub 管理员校验，普通访客完全不渲染。 */
 /**
  * 工具栏齿轮只跟随本地登录态（与页脚 Settings 一致），不等待 /user 校验，也不因校验接口限流、超时或离线而消失。
- * 隐藏分类仍使用更严格的 canViewHiddenCategories（必须通过 GitHub 管理员校验），两者互不降低安全性。
+ * “仅管理员可见”分类同样只依据本地登录态；分类可见性属于界面层，公开仓库数据仍是公开的。
  */
 const showToolbarSettings = computed(() => showAdminTools.value);
 
@@ -566,37 +572,9 @@ function readStoredAdminAuth(): StoredAdminAuth | null {
   }
 }
 
-let authVerifySeq = 0;
-
-/**
- * 隐藏分类解锁：本地登录态只用于页脚按钮；隐藏分类额外要求调用 GitHub /user 验证 token 有效，
- * 且返回的 login 同时在运行配置的 adminUsers 白名单中并与本地登录名一致。
- * 任何失败都保持隐藏，不会因为伪造/过期 localStorage 而放出分类。
- */
-async function verifyAdminSession(auth: StoredAdminAuth, seq: number): Promise<void> {
-  const allowed = Array.isArray(config.admin.adminUsers) ? config.admin.adminUsers.map((name) => name.toLowerCase()) : [];
-  if (!config.admin.oauthReady || !allowed.includes(auth.user.login.toLowerCase())) return;
-  try {
-    const response = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${auth.accessToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const user = await response.json();
-    if (seq !== authVerifySeq) return;
-    const login = user && typeof user.login === 'string' ? user.login : '';
-    adminVerified.value = Boolean(login && allowed.includes(login.toLowerCase()) && login.toLowerCase() === auth.user.login.toLowerCase());
-  } catch {
-    if (seq === authVerifySeq) adminVerified.value = false;
-  }
-}
-
+/** 仅同步本地登录态（与页脚 Settings 一致）；分类隐藏只是界面展示层，公开仓库数据本身仍可访问。 */
 function syncAdminAuth(): void {
-  const seq = ++authVerifySeq;
-  adminVerified.value = false;
-  const auth = readStoredAdminAuth();
-  adminLoggedIn.value = Boolean(auth);
-  if (auth) void verifyAdminSession(auth, seq);
+  adminLoggedIn.value = Boolean(readStoredAdminAuth());
 }
 
 function onStorage(event: StorageEvent): void {
@@ -617,14 +595,13 @@ function exitAdmin(): void {
 
 function onVisibilityChange(): void {
   if (document.hidden) return;
-  // 回到页面时重新校验已存储的登录会话（离线失败或 token 被撤销时保持隐藏）
-  if (adminLoggedIn.value) syncAdminAuth();
+  syncAdminAuth();
   void checkCatalogUpdate();
 }
 
-// 退出登录 / token 失效导致不再可见时，立刻收起隐藏分类并清除指向它的筛选
-watch(canViewHiddenCategories, (allowed) => {
-  if (allowed || !selectedCategory.value || !hiddenCategoryNames.has(selectedCategory.value)) return;
+// 退出登录后立刻收起“仅管理员可见”分类并清除指向它的筛选；完全隐藏分类从不进入可选项
+watch(canViewAdminOnlyCategories, (allowed) => {
+  if (allowed || !selectedCategory.value || !adminOnlyCategoryNames.has(selectedCategory.value)) return;
   selectedCategory.value = '';
   copiedKey.value = '';
   failedKeys.clear();

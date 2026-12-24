@@ -716,3 +716,12 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .cdn-preset-btn.is-done { border-color: #7dcfa5; background: #ecfdf3; color: #117a4b; }
 .cdn-preset-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 @media (max-width: 640px) { .cdn-preset { align-items: stretch; flex-direction: column; gap: 0.42rem; } .cdn-preset-actions { justify-content: flex-end; } }
+
+/* 分类可见性三态：公开 / 仅管理员可见 / 完全隐藏 */
+.category-order-badge.is-fully-hidden { background: #fee2e2; color: #991b1b; }
+.category-visibility-field { flex: none; display: inline-flex; align-items: center; gap: 0.46rem; padding: 0.3rem 0.5rem; border: 1px solid #dbe8f5; border-radius: 10px; background: #fff; }
+.category-visibility-field > span { flex: none; font-size: 0.76rem; font-weight: 650; color: #4a6077; white-space: nowrap; }
+.category-visibility-select { width: auto; min-width: 188px; padding: 0.34rem 1.65rem 0.34rem 0.48rem; border: 1px solid #bfd5ea; border-radius: 7px; background-color: #f8fbff; color: #234563; font-size: 0.79rem; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.category-visibility-select:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.category-visibility-select:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 660px) { .category-visibility-field { align-self: stretch; justify-content: space-between; } .category-visibility-select { min-width: 0; flex: 1; } }

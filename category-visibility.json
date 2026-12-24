@@ -1,5 +1,7 @@
 {
-  "hidden": [
+  "version": 2,
+  "adminOnly": [
     "Personal Assets"
-  ]
+  ],
+  "hidden": []
 }

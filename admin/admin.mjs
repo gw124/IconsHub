@@ -43,7 +43,7 @@ import {
   CATEGORY_VISIBILITY_PATH,
   parseCategoryVisibility,
   serializeCategoryVisibility,
-  applyHiddenFlags,
+  applyVisibilityFlags,
 } from './lib/categories.mjs';
 import {
   CONFIG_FILE_PATH,
@@ -101,7 +101,7 @@ const state = {
   categorySavedEntries: [],
   categorySavedNames: [],
   categorySerializedBaseline: '',
-  categoryHiddenSaved: [],
+  categoryVisibilitySaved: { adminOnly: [], hidden: [] },
   categoryVisibilityBaseline: '',
   categoryDraft: [],
   categoryDraftDirty: false,
@@ -178,7 +178,7 @@ function activateAdminTab(name, { updateHash = true, scroll = true, focusTab = f
   const saveButton = $('save-settings-btn');
   if (target === 'categories') {
     if (saveTitle) saveTitle.textContent = '保存分类并发布';
-    if (saveHint) saveHint.textContent = '把分类标题/顺序写回 category-titles.json，隐藏开关写回 category-visibility.json，提交后自动重新构建图标库。';
+    if (saveHint) saveHint.textContent = '把分类标题/顺序写回 category-titles.json，三态可见性写回 category-visibility.json，提交后自动重新构建图标库。';
     if (saveButton) saveButton.textContent = '保存分类并发布';
   } else {
     if (saveTitle) saveTitle.textContent = '保存设置并发布';
@@ -247,7 +247,7 @@ function logout(message = '') {
   state.config = null; state.configText = ''; state.iconData = null;
   state.tree = []; state.categories = []; state.queue = []; state.lastUploaded = null;
   state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
-  state.categoryHiddenSaved = []; state.categoryVisibilityBaseline = '';
+  state.categoryVisibilitySaved = { adminOnly: [], hidden: [] }; state.categoryVisibilityBaseline = '';
   state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null; state.libraryOpenCategories.clear();
   state.pollSeq += 1;
   state.footerDraft = defaultFooterSocial(); state.fontsDraft = defaultSiteFonts(); state.iconTargetIndex = null;
@@ -382,13 +382,13 @@ async function loadWorkspace(preferredCategory = null) {
   ]);
   const config = parseSiteConfig(configText);
   const savedCategoryTitles = parseCategoryTitles(categoryTitlesText);
-  const savedHidden = parseCategoryVisibility(categoryVisibilityText);
+  const savedVisibility = parseCategoryVisibility(categoryVisibilityText);
   state.tree = snapshot.entries;
   state.categories = listIconCategoriesFromTree(snapshot.entries);
-  state.categorySavedEntries = savedCategoryTitles.map((entry) => ({ ...entry, hidden: savedHidden.includes(entry.name) }));
-  state.categoryHiddenSaved = savedHidden;
-  state.categoryVisibilityBaseline = serializeCategoryVisibility(savedHidden);
-  state.categoryDraft = applyHiddenFlags(mergeCategoryEntries(savedCategoryTitles, state.categories), savedHidden);
+  state.categorySavedEntries = savedCategoryTitles.map((entry) => ({ ...entry }));
+  state.categoryVisibilitySaved = savedVisibility;
+  state.categoryVisibilityBaseline = serializeCategoryVisibility(savedVisibility);
+  state.categoryDraft = applyVisibilityFlags(mergeCategoryEntries(savedCategoryTitles, state.categories), savedVisibility);
   state.categorySavedNames = state.categoryDraft.map((entry) => entry.name);
   state.categorySerializedBaseline = serializeCategoryTitles(savedCategoryTitles);
   state.categoryDraftDirty = false;
@@ -483,10 +483,14 @@ function renderCategoryManager() {
     top.appendChild(info);
     if (count === 0) top.appendChild(el('span', 'category-order-badge is-empty', '空分类'));
     if (!entry.registered) top.appendChild(el('span', 'category-order-badge is-unregistered', '未登记'));
-    if (entry.hidden) {
-      const hiddenBadge = el('span', 'category-order-badge is-hidden', '仅登录可见');
-      hiddenBadge.title = '此分类已隐藏：未登录访客在首页看不到，管理员登录后可见';
-      top.appendChild(hiddenBadge);
+    if (entry.visibility === 'adminOnly') {
+      const badge = el('span', 'category-order-badge is-hidden', '仅管理员可见');
+      badge.title = '未登录访客前台看不到；管理员登录后可见';
+      top.appendChild(badge);
+    } else if (entry.visibility === 'hidden') {
+      const badge = el('span', 'category-order-badge is-fully-hidden', '完全隐藏');
+      badge.title = '前台任何人都看不到（包括管理员）；仅后台仍可维护';
+      top.appendChild(badge);
     }
 
     const controls = el('div', 'order-controls');
@@ -522,22 +526,34 @@ function renderCategoryManager() {
     const optionsRow = el('div', 'category-options-row');
     optionsRow.appendChild(field);
 
-    const hiddenToggle = el('label', 'category-hidden-toggle');
-    hiddenToggle.title = '开启后，未登录访客在首页看不到此分类；管理员登录后可见。仅界面隐藏，不是访问控制。';
-    const hiddenCheck = document.createElement('input');
-    hiddenCheck.type = 'checkbox'; hiddenCheck.className = 'category-hidden-check'; hiddenCheck.checked = Boolean(entry.hidden); hiddenCheck.disabled = state.busy;
-    hiddenCheck.setAttribute('aria-label', `隐藏分类 ${entry.name}（仅登录后可见）`);
-    hiddenCheck.addEventListener('change', () => {
-      entry.hidden = hiddenCheck.checked;
+    const visibilityField = el('label', 'category-visibility-field');
+    visibilityField.appendChild(el('span', '', '可见性'));
+    const visibilitySelect = document.createElement('select');
+    visibilitySelect.className = 'category-visibility-select';
+    visibilitySelect.disabled = state.busy;
+    visibilitySelect.setAttribute('aria-label', `分类“${entry.name}”的前台可见性`);
+    const visibilityOptions = [
+      ['public', '公开 · 所有人可见'],
+      ['adminOnly', '仅管理员可见'],
+      ['hidden', '完全隐藏 · 任何人不可见'],
+    ];
+    for (const [value, text] of visibilityOptions) {
+      const option = document.createElement('option'); option.value = value; option.textContent = text; visibilitySelect.appendChild(option);
+    }
+    visibilitySelect.value = entry.visibility || 'public';
+    visibilitySelect.addEventListener('change', () => {
+      entry.visibility = visibilitySelect.value;
       state.categoryDraftDirty = true;
       renderCategoryManager();
-      setCategoryStatus(hiddenCheck.checked ? `已设置隐藏分类“${entry.name}”：未登录访客看不到，管理员登录后可见。点击底部按钮保存并发布。` : `已取消隐藏分类“${entry.name}”，点击底部按钮保存并发布。`, '');
+      const message = entry.visibility === 'adminOnly'
+        ? `已将“${entry.name}”设为仅管理员可见：未登录访客前台看不到，管理员登录后可见。`
+        : entry.visibility === 'hidden'
+          ? `已将“${entry.name}”设为完全隐藏：前台任何人（包括管理员）都看不到，仅后台图标管理可维护。`
+          : `已将“${entry.name}”设为公开：所有访客可见。`;
+      setCategoryStatus(`${message}点击底部“保存分类并发布”生效。`, '');
     });
-    const hiddenSwitchUi = el('span', 'switch-ui'); hiddenSwitchUi.setAttribute('aria-hidden', 'true');
-    hiddenToggle.appendChild(hiddenCheck);
-    hiddenToggle.appendChild(hiddenSwitchUi);
-    hiddenToggle.appendChild(el('span', 'category-hidden-copy', '隐藏 · 仅登录后可见'));
-    optionsRow.appendChild(hiddenToggle);
+    visibilityField.appendChild(visibilitySelect);
+    optionsRow.appendChild(visibilityField);
     item.appendChild(optionsRow);
 
     item.addEventListener('dragover', (event) => {
@@ -623,8 +639,8 @@ function removeEmptyCategory(index) {
 
 function resetCategoryDraft() {
   if (state.busy || !state.categoryDraftDirty) return;
-  // 已登记标题按文件顺序在前；尚未登记标题的实际文件夹保留在末尾；隐藏标记恢复为上次保存的 category-visibility.json
-  state.categoryDraft = applyHiddenFlags(mergeCategoryEntries(state.categorySavedEntries, state.categories), state.categoryHiddenSaved);
+  // 已登记标题按文件顺序在前；尚未登记标题的实际文件夹保留在末尾；三态可见性恢复为上次保存的 category-visibility.json
+  state.categoryDraft = applyVisibilityFlags(mergeCategoryEntries(state.categorySavedEntries, state.categories), state.categoryVisibilitySaved);
   state.categoryDraftDirty = false;
   state.draggingCategory = null;
   renderCategoryManager();
@@ -999,6 +1015,7 @@ function updateActionButtons() {
     button.disabled = state.busy || button.dataset.locked === '1';
   });
   document.querySelectorAll('#category-order-list .order-drag-handle').forEach((handle) => { handle.draggable = !state.busy; });
+  document.querySelectorAll('#category-order-list .category-visibility-select').forEach((select) => { select.disabled = state.busy; });
   document.querySelectorAll('.queue-remove').forEach((button) => { button.disabled = state.busy; });
   document.querySelectorAll('.media-rename-btn, .media-rename-save, .media-rename-cancel, .media-rename-input').forEach((control) => { control.disabled = state.busy; });
   const deleteBtn = $('delete-btn');
@@ -1447,8 +1464,11 @@ async function handleSaveSettings(event) {
         files.push({ path: CATEGORY_TITLES_PATH, base64: encodeBase64Utf8(categoryText) });
         categoriesChanged = true; categoryFilesChanged = true;
       }
-      // 隐藏开关单独存放在 category-visibility.json：只切换隐藏时不会重写标题/顺序，也不会动 config.yml
-      const visibilityText = serializeCategoryVisibility(state.categoryDraft.filter((entry) => entry.hidden).map((entry) => entry.name));
+      // 三态可见性单独存放在 category-visibility.json v2：只切换可见性时不会重写标题/顺序，也不会动 config.yml
+      const visibilityText = serializeCategoryVisibility({
+        adminOnly: state.categoryDraft.filter((entry) => entry.visibility === 'adminOnly').map((entry) => entry.name),
+        hidden: state.categoryDraft.filter((entry) => entry.visibility === 'hidden').map((entry) => entry.name),
+      });
       if (visibilityText !== state.categoryVisibilityBaseline) {
         files.push({ path: CATEGORY_VISIBILITY_PATH, base64: encodeBase64Utf8(visibilityText) });
         categoriesChanged = true; categoryFilesChanged = true;
