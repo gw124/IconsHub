@@ -42,7 +42,7 @@ export function buildAdmin({ root = ROOT, env = process.env } = {}) {
   fs.copyFileSync(iconsSource, path.join(dest, 'footer-icons.json'));
 
   // 3) 内容指纹（先对原始文件求哈希，再改写引用）
-  const hashed = ['admin.css', 'admin.mjs', 'config.js', 'lib/github.mjs', 'lib/icons.mjs', 'lib/categories.mjs', 'lib/settings.mjs', 'lib/cdn-presets.mjs', 'lib/footer-settings.mjs', 'lib/font-settings.mjs', 'vendor/js-yaml.mjs'];
+  const hashed = ['admin.css', 'admin.mjs', 'config.js', 'lib/github.mjs', 'lib/icons.mjs', 'lib/categories.mjs', 'lib/settings.mjs', 'lib/cdn-presets.mjs', 'lib/icon-batch.mjs', 'lib/footer-settings.mjs', 'lib/font-settings.mjs', 'vendor/js-yaml.mjs'];
   const versions = Object.fromEntries(hashed.map((name) => [name, fingerprint(path.join(dest, name))]));
 
   const indexPath = path.join(dest, 'index.html');
@@ -54,7 +54,7 @@ export function buildAdmin({ root = ROOT, env = process.env } = {}) {
 
   const adminScript = path.join(dest, 'admin.mjs');
   let adminText = fs.readFileSync(adminScript, 'utf8');
-  for (const lib of ['github', 'icons', 'categories', 'settings', 'cdn-presets', 'footer-settings', 'font-settings']) {
+  for (const lib of ['github', 'icons', 'categories', 'settings', 'cdn-presets', 'icon-batch', 'footer-settings', 'font-settings']) {
     adminText = adminText.replaceAll(`from './lib/${lib}.mjs'`, `from './lib/${lib}.mjs?v=${versions[`lib/${lib}.mjs`]}'`);
   }
   fs.writeFileSync(adminScript, adminText, 'utf8');
