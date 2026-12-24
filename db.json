@@ -36,11 +36,6 @@
       "ext": ".png"
     },
     {
-      "name": "Alist",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Apple",
       "type": "jpeg",
       "ext": ".jpeg"
@@ -302,21 +297,6 @@
     },
     {
       "name": "Onedrive",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Openlist_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Openwrt_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Openwrt_B",
       "type": "png",
       "ext": ".png"
     },
