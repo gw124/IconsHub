@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>IconsHub 管理后台</title>
-    <link rel="stylesheet" href="./admin.css?v=fa76cc1c18b2">
+    <link rel="stylesheet" href="./admin.css?v=9acf5623ea62">
 </head>
 <body>
     <header class="topbar">
@@ -272,14 +272,14 @@
             <section id="view-content" class="admin-view" data-view="content" role="tabpanel" aria-labelledby="tab-content" hidden>
                 <div class="section-intro">
                     <span class="section-icon rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></span>
-                    <div><h2>图标管理</h2><p>按分类查看 <code>public/icon/</code> 中已有的图标，可逐项重命名，或勾选后批量删除。重命名只改文件名、不改图标内容和分类；重命名与删除都会写入 Git 历史并自动重新构建发布，之后仍可从旧提交恢复。</p></div>
+                    <div><h2>图标管理</h2><p>按分类查看 <code>public/icon/</code> 中已有的图标，可连续重命名多个图标、勾选标记多个待删除图标；这些操作先记入本地草稿，不会立即推送。确认后点击底部「保存并发布」，所有重命名和删除在同一次 Git 提交中推送并只触发一次重新构建，之后仍可从 Git 历史恢复。</p></div>
                 </div>
                 <section class="card form-card">
                     <div class="section-head">
-                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小；点击图标右侧“重命名”可原地修改文件名（扩展名保持不变），勾选需要删除的图标后点击右上角按钮。删除后可点“刷新内容”重新读取仓库并清理本站缓存。</p></div>
+                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小。点击「重命名」原地修改名称（扩展名保持不变），点「确定」或按 Enter 只加入待保存草稿，可继续重命名其它图标；勾选后点「标记删除」也只加入待删除草稿，可随时撤销。待删除图标的位置允许被同批重命名的新文件直接覆盖。最后在底部核对数量并「保存并发布」。</p></div>
                         <div class="library-actions">
                             <button type="button" id="library-refresh-btn" class="btn btn-secondary btn-refresh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>刷新内容</button>
-                            <button type="button" id="delete-btn" class="btn btn-danger" disabled>删除所选图标</button>
+                            <button type="button" id="delete-btn" class="btn btn-danger" disabled>标记删除所选</button>
                         </div>
                     </div>
                     <div class="library-toolbar">
@@ -288,10 +288,14 @@
                             <span>全选全部图标</span>
                         </label>
                         <span id="selection-summary" class="selection-summary">已选 0 项</span>
-                        <span class="library-tip">支持跨分类全选，再次点击取消全选</span>
+                        <span class="library-tip">支持跨分类全选；勾选后先标记为待删除，不会立即推送</span>
                     </div>
                     <div id="icon-library" class="library"></div>
                 </section>
+                <div id="library-save-bar" class="save-bar library-save-bar">
+                    <div class="save-copy"><span class="save-check" aria-hidden="true">✓</span><div><strong id="library-save-title">保存图标更改并发布</strong><small id="library-save-hint">重命名或删除先记入草稿；确认后一次提交并自动发布。</small></div></div>
+                    <div class="save-actions"><span id="library-draft-status" class="muted" aria-live="polite"></span><button type="button" id="discard-library-btn" class="btn btn-secondary" disabled>放弃更改</button><button type="button" id="save-library-btn" class="btn btn-primary" disabled>保存并发布</button></div>
+                </div>
             </section>
         </div>
     </main>
@@ -311,6 +315,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=d1d00ab14fa2"></script>
+    <script type="module" src="./admin.mjs?v=ba9de37de5ba"></script>
 </body>
 </html>
