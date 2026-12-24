@@ -52,6 +52,7 @@ import {
   parseSiteConfig,
   serializeSiteConfig,
 } from './lib/settings.mjs';
+import { buildCdnBasePresets } from './lib/cdn-presets.mjs';
 import {
   MAX_FOOTER_LINKS,
   defaultFooterSocial,
@@ -630,6 +631,75 @@ function resetCategoryDraft() {
   setCategoryStatus('已恢复为上次保存的分类顺序、显示标题与隐藏设置。', '');
 }
 
+const presetButtonTimers = new WeakMap();
+function flashPresetButton(button, text) {
+  if (!button.dataset.label) button.dataset.label = button.textContent;
+  button.textContent = text;
+  button.classList.add('is-done');
+  clearTimeout(presetButtonTimers.get(button));
+  presetButtonTimers.set(button, setTimeout(() => {
+    button.textContent = button.dataset.label;
+    button.classList.remove('is-done');
+  }, 1500));
+}
+
+async function copyAdminText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* 权限不可用时回退 execCommand */ }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.appendChild(area); area.select(); area.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); area.remove(); return ok;
+  } catch { return false; }
+}
+
+/** CDN 基地址候选：仓库坐标取当前构建环境注入的 REPO，发布分支取当前 config.yml，不写死任何仓库。 */
+function renderCdnBasePresets() {
+  const host = $('cdn-base-presets');
+  if (!host) return;
+  host.textContent = '';
+  const branch = String(state.config?.deployment?.branch || 'Web').trim() || 'Web';
+  let presets;
+  try { presets = buildCdnBasePresets({ owner: REPO.owner, repo: REPO.name, branch }); }
+  catch (error) { host.appendChild(el('p', 'muted', `无法生成 CDN 候选地址：${errorMessage(error)}`)); return; }
+  const head = el('div', 'cdn-presets-head');
+  head.appendChild(el('strong', '', '可用基地址'));
+  const desc = el('small', '');
+  desc.append('按当前仓库 ', el('code', '', `${REPO.owner}/${REPO.name}`), ' 与发布分支 ', el('code', '', branch), ' 自动生成；点击地址即可复制，或点「填入」直接使用。');
+  head.appendChild(desc);
+  host.appendChild(head);
+  for (const preset of presets) {
+    const row = el('div', 'cdn-preset');
+    row.dataset.cdnPreset = preset.id;
+    const main = el('div', 'cdn-preset-main');
+    const title = el('div', 'cdn-preset-title');
+    title.appendChild(el('span', 'cdn-preset-vendor', preset.vendor));
+    title.appendChild(el('strong', 'cdn-preset-label', preset.label));
+    main.appendChild(title);
+    const url = el('code', 'cdn-preset-url', preset.url);
+    url.title = '点击复制此基地址'; url.tabIndex = 0; url.setAttribute('role', 'button');
+    url.setAttribute('aria-label', `复制 ${preset.vendor} ${preset.label} 基地址`);
+    main.appendChild(url);
+    main.appendChild(el('small', 'cdn-preset-note', preset.note));
+    const actions = el('div', 'cdn-preset-actions');
+    const use = el('button', 'cdn-preset-btn', '填入'); use.type = 'button'; use.title = '填入到 CDN 基地址输入框';
+    const copy = el('button', 'cdn-preset-btn primary', '复制'); copy.type = 'button'; copy.title = '复制此基地址';
+    const doCopy = async (button) => flashPresetButton(button, (await copyAdminText(preset.url)) ? '已复制' : '复制失败');
+    copy.addEventListener('click', () => { void doCopy(copy); });
+    url.addEventListener('click', () => { void doCopy(copy); });
+    url.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void doCopy(copy); } });
+    use.addEventListener('click', () => {
+      const input = $('setting-cdn-base'); input.value = preset.url; input.dispatchEvent(new Event('input', { bubbles: true }));
+      flashPresetButton(use, '已填入'); input.focus();
+    });
+    actions.append(use, copy);
+    row.append(main, actions);
+    host.appendChild(row);
+  }
+}
+
 function fillSettingsForm() {
   const form = formFromSiteConfig(state.config || {});
   $('setting-title').value = form.title;
@@ -642,6 +712,7 @@ function fillSettingsForm() {
   $('setting-github-enabled').checked = form.githubEnabled !== false;
   $('setting-cdn-mode').value = form.cdnDefaultMode;
   $('setting-cdn-base').value = form.cdnBaseUrl;
+  renderCdnBasePresets();
   syncCdnControls();
   state.fontsDraft = cloneSiteFonts(form.fonts || defaultSiteFonts());
   renderFontsEditor();

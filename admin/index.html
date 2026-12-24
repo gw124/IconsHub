@@ -212,7 +212,8 @@
                                 <div class="form-row">
                                     <label for="setting-cdn-base">CDN 基地址</label>
                                     <input id="setting-cdn-base" type="text" maxlength="2048" placeholder="留空自动使用 jsDelivr（当前仓库 + 发布分支）" autocomplete="off" spellcheck="false">
-                                    <small class="muted">仅在启用 CDN 时生效。填写时末尾不要带 /，例如 <code>https://cdn.jsdelivr.net/gh/gw124/IconsHub@Web/icon</code>；留空则按当前仓库与 <code>deployment.branch</code> 自动生成。关闭 CDN 时保留已填地址，重新启用即可恢复。</small>
+                                    <small class="muted">仅在启用 CDN 时生效，填写基地址时末尾不要带 <code>/</code>：最终图标地址 = 基地址 + <code>/&lt;分类&gt;/&lt;文件名&gt;</code>。留空按当前仓库与 <code>deployment.branch</code> 自动生成默认 jsDelivr 地址；关闭 CDN 时保留已填地址，重新启用即可恢复。</small>
+                                    <div id="cdn-base-presets" class="cdn-presets" aria-label="可用 CDN 基地址"></div>
                                 </div>
                             </div>
                         </section>
