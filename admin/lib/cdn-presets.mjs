@@ -18,40 +18,26 @@ export function buildCdnBasePresets({ owner, repo, branch } = {}) {
   if (!safeOwner || !safeRepo || !safeBranch) throw new Error('生成 CDN 基地址需要 owner、repo 与发布分支');
   const repoPath = `${safeOwner}/${safeRepo}`;
   const branchTag = encodeURIComponent(rawBranch);
+  // 只列常用且已验证的备选线路；默认 jsDelivr 已由留空自动生成，不在这里重复列出。
   return [
     {
-      id: 'jsdelivr',
-      vendor: 'jsDelivr',
-      label: '默认节点',
-      note: '留空时自动生成的默认地址；全球加速，国内可用性可能波动',
-      url: `https://cdn.jsdelivr.net/gh/${repoPath}@${branchTag}/icon`,
-    },
-    {
       id: 'jsdelivr-fastly',
-      vendor: 'jsDelivr',
-      label: 'Fastly 节点',
-      note: 'jsDelivr 备用节点，与默认地址同源，主域名不可用时尝试',
+      vendor: 'jsDelivr Fastly',
       url: `https://fastly.jsdelivr.net/gh/${repoPath}@${branchTag}/icon`,
     },
     {
       id: 'githack',
       vendor: 'GitHack',
-      label: 'rawcdn.githack.com',
-      note: '第三方加速，可能重定向回 GitHub Raw；可用性取决于服务状态',
       url: `https://rawcdn.githack.com/${repoPath}/${safeBranch}/icon`,
     },
     {
       id: 'statically',
       vendor: 'Statically',
-      label: 'cdn.statically.io',
-      note: '第三方 CDN，可能重定向回 GitHub Raw；可用性取决于服务状态',
       url: `https://cdn.statically.io/gh/${repoPath}@${branchTag}/icon`,
     },
     {
       id: 'github-raw',
-      vendor: 'GitHub',
-      label: 'Raw 发布分支直链',
-      note: '非第三方加速节点；直接读取优化后的发布分支，稳定回源',
+      vendor: 'GitHub Raw',
       url: `https://raw.githubusercontent.com/${repoPath}/${safeBranch}/icon`,
     },
   ];
