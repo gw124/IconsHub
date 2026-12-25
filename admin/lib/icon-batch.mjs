@@ -96,7 +96,8 @@ export function planIconMove({ sourceCategory, fileName, targetCategory, existin
  * - operations：待复制内容的新路径及来源；
  * - deletions：最终 tree 中 sha=null 的路径（包含重命名的旧路径；若旧路径正好是另一条重命名的新路径则保留新内容，不再删除）；
  * - deletedPaths：用户标记删除且未被重命名目标覆盖的原文件；
- * - overwrittenDeletes：用户标记删除、但同一批重命名会写入该路径的原文件。
+ * - explicitDeletions：用户显式标记的全部待删除原路径（含将被重命名重新写入的旧名）；统一发布时先执行这些删除。
+ * - overwrittenDeletes：用户标记删除、随后会由同一批重命名重新写入该路径的原文件（不属于净删除）。
  */
 export function buildIconBatchPlan({ existingPaths = [], renames = [], deletions = [], moves = [] } = {}) {
   const renameDrafts = renameListOf(renames);
@@ -143,7 +144,7 @@ export function buildIconBatchPlan({ existingPaths = [], renames = [], deletions
   // 先记录用户明确删除的其它原文件，再补上重命名后应移除的旧路径；顺序稳定且去重
   deletedPaths.forEach(queueDelete);
   operations.forEach((op) => queueDelete(op.oldPath));
-  return { operations, renameOperations, moveOperations, deletions: finalDeletions, deletedPaths, overwrittenDeletes, renameCount: renameOperations.length, moveCount: moveOperations.length, deleteCount: deletedPaths.length };
+  return { operations, renameOperations, moveOperations, deletions: finalDeletions, explicitDeletions: deleteDrafts, deletedPaths, overwrittenDeletes, renameCount: renameOperations.length, moveCount: moveOperations.length, deleteCount: deletedPaths.length };
 }
 
 /** 统一提交说明：重命名/移动的旧路径 housekeeping 不计入 Delete 数量；既有无移动时文案保持兼容。 */
