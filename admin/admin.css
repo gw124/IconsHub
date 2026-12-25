@@ -768,3 +768,35 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .global-draft-bar .btn-secondary { color: #eaf3ff; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.24); }
 .global-draft-bar .btn-secondary:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.17); border-color: rgba(255, 255, 255, 0.4); }
 @media (max-width: 900px) { .global-draft-bar { align-items: flex-start; flex-direction: column; } .global-draft-bar .save-actions { width: 100%; justify-content: flex-start; } .global-draft-bar #draft-status { max-width: 100%; } }
+
+/* 图标管理：批量移动到指定分类（本地草稿，随全站草稿箱统一推送） */
+.library-move-group { display: inline-flex; align-items: center; gap: 0.36rem; padding: 0.22rem 0.3rem 0.22rem 0.55rem; border: 1px solid #cfe0f3; border-radius: 10px; background: #fff; }
+.library-move-group > label { flex: none; color: #3d5873; font-size: 0.77rem; font-weight: 700; white-space: nowrap; }
+.library-move-group select { width: auto; min-width: 128px; max-width: 210px; padding: 0.25rem 1.65rem 0.25rem 0.46rem; border: 1px solid #c7ddf6; border-radius: 7px; background-color: #f6faff; color: #204a77; font-size: 0.79rem; font-weight: 650; line-height: 1.45; cursor: pointer; }
+.library-move-group select:hover:not(:disabled) { border-color: #8db7e3; }
+.library-move-group select:focus-visible, .library-move-group .btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.library-move-group select:disabled { opacity: 0.55; cursor: not-allowed; }
+.library-move-group .btn { margin: 0; padding: 0.3rem 0.58rem; font-size: 0.76rem; border-radius: 7px; }
+.media-row.is-moving { padding: 0.26rem 0.32rem; border: 1px solid #a9d8e8; border-radius: 9px; background: #f0fbff; }
+.media-moving-label { cursor: default; }
+.media-move-destination { flex: 0 1 auto; min-width: 0; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #176487; font-size: 0.76rem; font-weight: 700; }
+.media-draft-badge.is-move { border-color: #a9d8e8; background: #def5fd; color: #176487; }
+@media (max-width: 760px) { .library-move-group { flex-wrap: wrap; width: 100%; } .library-move-group select { flex: 1; min-width: 0; max-width: none; } .media-row.is-moving { flex-wrap: wrap; } .media-move-destination { max-width: 100%; } }
+
+/* 批量移动同名策略：覆盖移动用暖色警示，放弃/追加保持安全提示 */
+.library-move-group #library-move-conflict { min-width: 226px; max-width: 250px; }
+.library-move-group .library-move-conflict-label { margin-left: 0.16rem; padding-left: 0.42rem; border-left: 1px solid #e1ebf5; }
+.media-move-destination.is-overwrite { color: #a34d0b; }
+.media-draft-badge.is-move.is-overwrite { border-color: #f1c47c; background: #fff3d6; color: #9a4b07; }
+.media-row.is-moving:has(.is-overwrite) { border-color: #f0cc92; background: #fffaf0; }
+@media (max-width: 1080px) { .library-move-group { flex-wrap: wrap; } .library-move-group #library-move-target { flex: 1; } }
+@media (max-width: 760px) { .library-move-group #library-move-conflict { flex: 1 1 180px; min-width: 0; max-width: none; } .library-move-group .library-move-conflict-label { margin-left: 0; padding-left: 0; border-left: 0; } }
+.media-moving-label > .media-name { flex: 0 1 auto; }
+.media-moving-label .media-move-destination { flex: 1 1 auto; max-width: none; text-align: left; }
+/* 待移动行：首行显示原名与策略徽标，次行完整显示目标分类/最终文件名（过长自然换行，不省略关键后缀） */
+.media-check-label.media-moving-label { flex-direction: column; align-items: stretch; gap: 0.16rem; cursor: default; }
+.media-moving-top { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.media-moving-top .media-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.media-moving-top .media-size { margin-left: auto; }
+.media-moving-label .media-move-destination { display: block; flex: none; max-width: none; overflow: visible; padding-left: 0.12rem; color: #176487; font-size: 0.75rem; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.media-moving-label .media-move-destination.is-overwrite { color: #a34d0b; }

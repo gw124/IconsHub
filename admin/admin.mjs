@@ -32,7 +32,7 @@ import {
   renamedIconPath,
   listIconCategoriesFromTree,
 } from './lib/icons.mjs?v=f98b461e27e7';
-import { planIconRename, buildIconBatchPlan, iconBatchCommitMessage } from './lib/icon-batch.mjs?v=f83787f6ad18';
+import { planIconRename, planIconMove, buildIconBatchPlan, iconBatchCommitMessage } from './lib/icon-batch.mjs?v=8e5d68a71933';
 import { planPublishBatches, publishBatchCount } from './lib/publish-batches.mjs?v=7957293ac5c9';
 import {
   CATEGORY_TITLES_PATH,
@@ -121,6 +121,7 @@ const state = {
   iconTargetIndex: null,
   renameTargetPath: null,
   iconDraftRenames: new Map(),
+  iconDraftMoves: new Map(),
   iconDraftDeletes: new Set(),
   draftUiSignature: null,
   libraryOpenCategories: new Set(),
@@ -243,7 +244,7 @@ function logout(message = '') {
   state.categorySavedEntries = []; state.categorySavedNames = []; state.categorySerializedBaseline = '';
   state.categoryVisibilitySaved = { adminOnly: [], hidden: [] }; state.categoryVisibilityBaseline = '';
   state.categoryDraft = []; state.categoryDraftDirty = false; state.draggingCategory = null; state.libraryOpenCategories.clear(); state.newCategoryFolderTouched = false; state.draftUiSignature = null;
-  state.renameTargetPath = null; state.iconDraftRenames.clear(); state.iconDraftDeletes.clear();
+  state.renameTargetPath = null; state.iconDraftRenames.clear(); state.iconDraftMoves.clear(); state.iconDraftDeletes.clear();
   const libraryDraftStatus = $('library-draft-status'); if (libraryDraftStatus) { libraryDraftStatus.textContent = ''; libraryDraftStatus.className = 'muted'; }
   const globalDraftStatus = $('draft-status'); if (globalDraftStatus) { globalDraftStatus.textContent = ''; globalDraftStatus.className = 'muted'; }
   state.pollSeq += 1;
@@ -570,6 +571,7 @@ function renderCategoryManager() {
       titleText.textContent = input.value.trim() || entry.name;
       const reset = $('reset-category-order'); if (reset) reset.disabled = false;
       renderCategorySelect($('category-select')?.value);
+      renderMoveTargetOptions();
       setCategoryStatus('显示标题已修改并加入草稿箱，点击底部“统一保存并发布”生效。', '');
     });
     field.appendChild(input);
@@ -630,6 +632,7 @@ function renderCategoryManager() {
     host.appendChild(item);
   });
   renderCategorySelect($('category-select')?.value);
+  renderMoveTargetOptions();
   updateActionButtons();
 }
 
@@ -1081,6 +1084,14 @@ function updateActionButtons() {
     deleteBtn.textContent = checked.length ? `标记删除（${checked.length}）` : '标记删除所选';
     deleteBtn.title = '只加入待保存列表，不会立即推送；之后可在底部统一保存并发布';
   }
+  const moveTarget = $('library-move-target'); const moveBtn = $('move-icons-btn');
+  if (moveTarget) moveTarget.disabled = state.busy || moveTarget.options.length === 0;
+  if (moveBtn) {
+    const checkedCount = document.querySelectorAll('#icon-library .delete-check:checked').length;
+    moveBtn.disabled = state.busy || checkedCount === 0 || !moveTarget || !moveTarget.value;
+    moveBtn.textContent = checkedCount ? `移动所选（${checkedCount}）` : '批量移动';
+    moveBtn.title = '把勾选的图标加入待移动草稿；最后在底部草稿箱统一保存并发布';
+  }
   const footerCount = state.footerDraft && state.footerDraft.links ? state.footerDraft.links.length : 0;
   $('add-footer-link').disabled = state.busy || footerCount >= MAX_FOOTER_LINKS;
   $('add-footer-link').textContent = `＋ 添加链接（${footerCount}/${MAX_FOOTER_LINKS}）`;
@@ -1123,6 +1134,7 @@ function handleDiscardAllDrafts() {
   const lines = ['确定清空整个草稿箱吗？', ''];
   if (draft.uploads) lines.push(`• 放弃 ${draft.uploads} 个待上传图标`);
   if (draft.renames) lines.push(`• 放弃 ${draft.renames} 个待重命名草稿`);
+  if (draft.moves) lines.push(`• 放弃 ${draft.moves} 个待移动草稿`);
   if (draft.deletes) lines.push(`• 放弃 ${draft.deletes} 个待删除草稿`);
   if (draft.titlesChanged) lines.push('• 恢复分类标题与顺序');
   if (draft.visibilityChanged) lines.push('• 恢复分类可见性');
@@ -1177,9 +1189,9 @@ async function handlePublishAllDrafts() {
     });
     const visibilityChanged = visibilityText !== state.categoryVisibilityBaseline;
     let iconPlan = null;
-    if (state.iconDraftRenames.size || state.iconDraftDeletes.size) {
+    if (state.iconDraftRenames.size || state.iconDraftMoves.size || state.iconDraftDeletes.size) {
       const existingPaths = state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
-      iconPlan = buildIconBatchPlan({ existingPaths, renames: state.iconDraftRenames, deletions: state.iconDraftDeletes });
+      iconPlan = buildIconBatchPlan({ existingPaths, renames: state.iconDraftRenames, moves: state.iconDraftMoves, deletions: state.iconDraftDeletes });
     }
     const uploadTargets = [];
     for (const item of uploadQueue) {
@@ -1203,21 +1215,23 @@ async function handlePublishAllDrafts() {
   }
   const { uploadQueue, iconPlan } = prepared;
   const renameCount = iconPlan?.renameCount || 0;
+  const moveCount = iconPlan?.moveCount || 0;
   const deleteCount = iconPlan?.deleteCount || 0;
   const lines = ['确定把草稿箱中的全部更改统一保存并发布吗？', ''];
   if (prepared.configChanged) lines.push('• 站点、字体、页脚设置 → config.yml');
   if (prepared.titlesChanged) lines.push('• 分类标题 / 顺序 → category-titles.json');
   if (prepared.visibilityChanged) lines.push('• 分类可见性 → category-visibility.json');
   if (uploadQueue.length) lines.push(`• 上传 ${uploadQueue.length} 个图标：${iconBatchNameList(uploadQueue.map((item) => item.safeName))}`);
-  if (renameCount) lines.push(`• 重命名 ${renameCount} 个：${iconBatchNameList(iconPlan.operations.map((op) => `${op.oldName} → ${op.newName}`))}`);
+  if (renameCount) lines.push(`• 重命名 ${renameCount} 个：${iconBatchNameList(iconPlan.renameOperations.map((op) => `${op.oldName} → ${op.newName}`))}`);
+  if (moveCount) lines.push(`• 移动 ${moveCount} 个到指定分类：${iconBatchNameList(iconPlan.moveOperations.map((op) => `${op.oldName} → ${categoryDisplayTitle(op.targetCategory)}${op.newName !== op.oldName || op.overwrite ? ` / ${op.newName}` : ''}${op.overwrite ? '（覆盖移动）' : ''}`), 4)}`);
   const stagedDeletes = Array.from(state.iconDraftDeletes, (path) => path.split('/').pop());
   if (stagedDeletes.length) lines.push(`• 删除 ${stagedDeletes.length} 个：${iconBatchNameList(stagedDeletes)}`);
   if (iconPlan?.overwrittenDeletes.length) lines.push(`  （其中 ${iconPlan.overwrittenDeletes.length} 个旧文件位置将由同批重命名的新文件覆盖）`);
   if (prepared.batchCount > 1) {
     lines.push('', `本次需写入 ${prepared.plannedFileCount} 个文件内容并处理 ${prepared.plannedDeletionCount} 个旧路径删除，超过单批上限 21 个文件内容 / 20 个删除路径。`);
-    lines.push(`将自动拆分为 ${prepared.batchCount} 个连续提交分批构建，最后只更新一次 ${REPO.branch} 分支引用并触发一次自动构建发布；全部批次成功前线上内容不会改变。重命名的旧链接会失效。`);
+    lines.push(`将自动拆分为 ${prepared.batchCount} 个连续提交分批构建，最后只更新一次 ${REPO.branch} 分支引用并触发一次自动构建发布；全部批次成功前线上内容不会改变。重命名或移动前的旧链接会失效。`);
   } else {
-    lines.push('', `以上全部内容只发起一次 Git 提交到 ${REPO.branch} 分支，推送后自动构建发布；重命名的旧链接会失效。`);
+    lines.push('', `以上全部内容只发起一次 Git 提交到 ${REPO.branch} 分支，推送后自动构建发布；重命名或移动前的旧链接会失效。`);
   }
   if (!window.confirm(lines.join('\n'))) return;
 
@@ -1236,7 +1250,7 @@ async function handlePublishAllDrafts() {
         const op = iconPlan.operations[i];
         const source = fileByPath.get(op.oldPath);
         if (!source || !source.sha) throw new Error(`缺少原图标“${op.oldName}”的内容标识，请刷新内容后重试`);
-        const step = `读取重命名原文件 ${i + 1}/${iconPlan.operations.length}：${op.oldName} → ${op.newName}`;
+        const step = `读取待重命名/移动原文件 ${i + 1}/${iconPlan.operations.length}：${op.oldName} → ${op.newName}`;
         setDraftStatus(step, ''); setPublishStatus('publishing', step);
         const base64 = await readRepositoryBlobBase64(token, REPO.owner, REPO.name, source.sha);
         files.push({ path: op.newPath, base64 });
@@ -1264,6 +1278,7 @@ async function handlePublishAllDrafts() {
     if (prepared.titlesChanged || prepared.visibilityChanged) parts.push('update categories');
     if (uploadQueue.length) parts.push(`upload ${uploadQueue.length} icon${uploadQueue.length > 1 ? 's' : ''}`);
     if (renameCount) parts.push(`rename ${renameCount} icon${renameCount > 1 ? 's' : ''}`);
+    if (moveCount) parts.push(`move ${moveCount} icon${moveCount > 1 ? 's' : ''}`);
     if (deleteCount) parts.push(`delete ${deleteCount} icon${deleteCount > 1 ? 's' : ''}`);
     const message = `Draft box: ${parts.join(', ')} via IconsHub admin`;
     // 文件（元数据 / 重命名新副本 / 上传图标）与删除路径分别按单批上限切片；先写新副本，清理旧路径可同批或落入后续批。
@@ -1285,6 +1300,7 @@ async function handlePublishAllDrafts() {
     if (prepared.titlesChanged || prepared.visibilityChanged) summary.push('分类设置已更新');
     if (uploadQueue.length) summary.push(`上传 ${uploadQueue.length} 个图标`);
     if (renameCount) summary.push(`重命名 ${renameCount} 个`);
+    if (moveCount) summary.push(`移动 ${moveCount} 个图标到「${iconBatchNameList(Array.from(new Set(iconPlan.moveOperations.map((op) => categoryDisplayTitle(op.targetCategory)))), 3)}」`);
     if (deleteCount) summary.push(`删除 ${deleteCount} 个`);
     if (iconPlan?.overwrittenDeletes.length) summary.push(`${iconPlan.overwrittenDeletes.length} 个旧路径由新名称覆盖`);
     const successMessage = commitCount > 1
@@ -1330,7 +1346,7 @@ function setLibraryDraftStatus(message, type = '') {
 }
 
 function resetIconDrafts() {
-  state.iconDraftRenames.clear(); state.iconDraftDeletes.clear(); state.renameTargetPath = null;
+  state.iconDraftRenames.clear(); state.iconDraftMoves.clear(); state.iconDraftDeletes.clear(); state.renameTargetPath = null;
 }
 
 /* ------------------------------------------------------------------ 全站草稿箱：全部后台更改先暂存，底部一次确认、一次提交 */
@@ -1366,21 +1382,22 @@ function hasSettingsFormDraft() {
 
 /** 草稿箱实时汇总所有模块的本地草稿；不发起任何网络请求。 */
 function getGlobalDraftState() {
-  if (!state.config) return { ready: false, total: 0, uploads: 0, renames: 0, deletes: 0, settingsDirty: false, titlesChanged: false, visibilityChanged: false, categoryDirty: false };
+  if (!state.config) return { ready: false, total: 0, uploads: 0, renames: 0, moves: 0, deletes: 0, settingsDirty: false, titlesChanged: false, visibilityChanged: false, categoryDirty: false };
   const category = getCategoryDraftFileState();
   const settingsDirty = hasSettingsFormDraft();
   const uploads = state.queue.length;
   const renames = state.iconDraftRenames.size;
+  const moves = state.iconDraftMoves.size;
   const deletes = state.iconDraftDeletes.size;
   const categoryDirty = category.titlesChanged || category.visibilityChanged;
-  return { ready: true, total: uploads + renames + deletes + (categoryDirty ? 1 : 0) + (settingsDirty ? 1 : 0), uploads, renames, deletes, settingsDirty, ...category, categoryDirty };
+  return { ready: true, total: uploads + renames + moves + deletes + (categoryDirty ? 1 : 0) + (settingsDirty ? 1 : 0), uploads, renames, moves, deletes, settingsDirty, ...category, categoryDirty };
 }
 
 function updateGlobalDraftUI() {
   const publishBtn = $('publish-all-btn'); const discardBtn = $('discard-all-btn');
   if (!publishBtn || !discardBtn) return;
   const draft = getGlobalDraftState();
-  const signature = draft.ready ? JSON.stringify([draft.uploads, draft.renames, draft.deletes, draft.titlesChanged, draft.visibilityChanged, draft.settingsDirty]) : '';
+  const signature = draft.ready ? JSON.stringify([draft.uploads, draft.renames, draft.moves, draft.deletes, draft.titlesChanged, draft.visibilityChanged, draft.settingsDirty]) : '';
   if (state.draftUiSignature !== null && state.draftUiSignature !== signature) setDraftStatus('');
   state.draftUiSignature = signature;
   publishBtn.disabled = Boolean(state.busy) || !draft.ready || draft.total === 0;
@@ -1389,11 +1406,12 @@ function updateGlobalDraftUI() {
   const title = $('draft-bar-title'); const hint = $('draft-bar-hint');
   if (title) title.textContent = draft.total ? `草稿箱 · ${draft.total} 项待统一发布` : '草稿箱为空';
   if (hint) {
-    if (!draft.total) hint.textContent = '上传、分类、站点设置、字体、页脚和图标重命名/删除都先记在这里，最后统一推送一次。';
+    if (!draft.total) hint.textContent = '上传、分类、站点设置、字体、页脚和图标重命名/移动/删除都先记在这里，最后统一推送一次。';
     else {
       const parts = [];
       if (draft.uploads) parts.push(`待上传 ${draft.uploads} 个`);
       if (draft.renames) parts.push(`待重命名 ${draft.renames} 个`);
+      if (draft.moves) parts.push(`待移动 ${draft.moves} 个`);
       if (draft.deletes) parts.push(`待删除 ${draft.deletes} 个`);
       if (draft.titlesChanged) parts.push('分类标题/顺序有修改');
       if (draft.visibilityChanged) parts.push('分类可见性有修改');
@@ -1404,9 +1422,24 @@ function updateGlobalDraftUI() {
   }
 }
 
-/* ------------------------------------------------------------------ 图标管理（查看 / 重命名 / 批量删除） */
+/* ------------------------------------------------------------------ 图标管理（查看 / 重命名 / 批量移动 / 批量删除） */
+
+/** 批量移动目标下拉：来源为当前分类草稿（含新增未推送分类与最新标题），不暴露已移除草稿分类。 */
+function renderMoveTargetOptions(preferredCategory) {
+  const select = $('library-move-target');
+  if (!select) return;
+  const previous = preferredCategory !== undefined ? preferredCategory : select.value;
+  const names = uploadCategoryNames();
+  select.textContent = '';
+  for (const name of names) {
+    const option = el('option', '', categoryDisplayTitle(name)); option.value = name; select.appendChild(option);
+  }
+  if (previous && names.includes(previous)) select.value = previous;
+  else select.value = names[0] || '';
+}
 
 function renderLibrary() {
+  renderMoveTargetOptions();
   const host = $('icon-library');
   host.textContent = '';
   if (!state.categories.length) {
@@ -1434,10 +1467,36 @@ function renderLibrary() {
       const item = el('li', 'media-item');
       item.dataset.iconPath = file.path;
       const rename = state.iconDraftRenames.get(file.path);
+      const pendingMove = state.iconDraftMoves.get(file.path);
       const pendingDelete = state.iconDraftDeletes.has(file.path);
-      const editing = state.renameTargetPath === file.path && !pendingDelete;
-      const row = el('div', `media-row${editing ? ' is-renaming' : ''}${pendingDelete ? ' is-deleting' : ''}${rename && !editing && !pendingDelete ? ' has-rename-draft' : ''}`);
-      if (pendingDelete) {
+      const editing = state.renameTargetPath === file.path && !pendingDelete && !pendingMove;
+      const row = el('div', `media-row${editing ? ' is-renaming' : ''}${pendingDelete ? ' is-deleting' : ''}${pendingMove ? ' is-moving' : ''}${rename && !editing && !pendingDelete && !pendingMove ? ' has-rename-draft' : ''}`);
+      if (pendingMove) {
+        const label = el('div', 'media-check-label media-moving-label');
+        const moveTop = el('div', 'media-moving-top');
+        moveTop.appendChild(el('span', 'badge', file.kind.toUpperCase()));
+        moveTop.appendChild(el('span', 'media-name', file.name));
+        const destinationTitle = categoryDisplayTitle(pendingMove.targetCategory);
+        const renamedOnMove = pendingMove.newName !== pendingMove.oldName;
+        const overwriteMove = Boolean(pendingMove.overwrite);
+        const dest = el('span', `media-move-destination${overwriteMove ? ' is-overwrite' : ''}`, `→ ${destinationTitle}${renamedOnMove || overwriteMove ? ` / ${pendingMove.newName}` : ''}${overwriteMove ? '（覆盖）' : ''}`);
+        dest.title = overwriteMove
+          ? `待移动到 ${destinationTitle}：将覆盖目标分类已有的同名文件 ${pendingMove.newName}（尚未推送）`
+          : `待移动到 ${destinationTitle}${renamedOnMove ? `，遇到同名，将追加后缀并保存为 ${pendingMove.newName}` : ''}`;
+        moveTop.appendChild(el('span', `media-draft-badge is-move${overwriteMove ? ' is-overwrite' : ''}`, overwriteMove ? '待移动 · 覆盖' : '待移动'));
+        moveTop.appendChild(el('span', 'media-size', formatBytes(file.size || 0)));
+        label.append(moveTop, dest);
+        row.appendChild(label);
+        const undo = el('button', 'media-draft-undo', '撤销'); undo.type = 'button'; undo.disabled = state.busy;
+        undo.title = `撤销移动 ${file.name} → ${destinationTitle}${overwriteMove ? '（不覆盖）' : ''}`; undo.setAttribute('aria-label', `撤销移动 ${file.name}`);
+        undo.addEventListener('click', () => {
+          state.iconDraftMoves.delete(file.path);
+          normalizeIconMoveDrafts();
+          renderLibrary();
+          setDraftStatus(`已撤销“${file.name}”的移动草稿，图标保留在原分类。`, '');
+        });
+        row.appendChild(undo);
+      } else if (pendingDelete) {
         // 已标记待删除：只显示草稿状态，可撤销；不会在点击时立即推送
         const label = el('div', 'media-check-label media-deleting-label');
         label.appendChild(el('span', 'badge', file.kind.toUpperCase()));
@@ -1513,6 +1572,7 @@ function renderLibrary() {
           undo.addEventListener('click', () => {
             state.iconDraftRenames.delete(file.path);
             if (state.renameTargetPath === file.path) state.renameTargetPath = null;
+            normalizeIconMoveDrafts();
             renderLibrary();
             setLibraryDraftStatus(`已撤销“${file.name}”的重命名草稿。`, '');
           });
@@ -1723,6 +1783,7 @@ function handleStageRename(category, file, rawNewName) {
     if (state.iconDraftRenames.has(file.path)) {
       state.iconDraftRenames.delete(file.path);
       state.renameTargetPath = null;
+      normalizeIconMoveDrafts();
       renderLibrary();
       setLibraryDraftStatus(`已撤销“${file.name}”的重命名草稿。`, '');
     } else {
@@ -1732,13 +1793,27 @@ function handleStageRename(category, file, rawNewName) {
   }
   try {
     const existingPaths = state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
-    const draft = planIconRename({ category: category.name, oldName: file.name, newName: rawNewName, existingPaths, renames: state.iconDraftRenames, deletions: state.iconDraftDeletes });
+    const otherOperations = [...state.iconDraftRenames.values(), ...state.iconDraftMoves.values()];
+    const draft = planIconRename({ category: category.name, oldName: file.name, newName: rawNewName, existingPaths, renames: otherOperations, deletions: state.iconDraftDeletes });
     state.iconDraftRenames.set(file.path, draft);
     state.renameTargetPath = null;
+    normalizeIconMoveDrafts();
     showBanner('');
     renderLibrary();
     setLibraryDraftStatus(`已加入草稿箱：${draft.oldName} → ${draft.newName}。可继续编辑图标或其它设置，最后在底部统一保存并发布。`, '');
   } catch (error) { setLibraryDraftStatus(errorMessage(error), 'error'); }
+}
+
+/** 其它草稿撤销/改名后，按当前仓库与草稿重新计算待移动目标：释放出来的原名可重新使用，避免保存时目标已变化。 */
+function normalizeIconMoveDrafts() {
+  if (!state.iconDraftMoves.size) return;
+  const existingPaths = state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
+  const normalized = new Map();
+  for (const draft of state.iconDraftMoves.values()) {
+    const planned = planIconMove({ sourceCategory: draft.category, fileName: draft.oldName, targetCategory: draft.targetCategory, existingPaths, renames: state.iconDraftRenames, moves: normalized, conflictPolicy: draft.conflictPolicy || 'suffix' });
+    normalized.set(planned.oldPath, planned);
+  }
+  state.iconDraftMoves = normalized;
 }
 
 /** 顶部“标记删除”只把勾选的图标记入待删除草稿；可撤销，最终与重命名在同一次提交中推送。 */
@@ -1756,9 +1831,66 @@ function handleDelete() {
     state.iconDraftDeletes.add(path);
     if (state.renameTargetPath === path) state.renameTargetPath = null;
   }
+  if (droppedRenames) normalizeIconMoveDrafts();
   showBanner('');
   renderLibrary();
   setLibraryDraftStatus(`已标记 ${paths.length} 个图标待删除，尚未推送。${droppedRenames ? `其中 ${droppedRenames} 个图标同时取消了待重命名草稿（删除优先）。` : ''}可继续重命名或标记其它图标，最后统一保存。`, '');
+}
+
+/**
+ * 将勾选的图标批量加入跨分类移动草稿（不改内容、不立即推送）：
+ * - 已勾选的图标可来自不同分类；已在目标分类的自动跳过；有待重命名的先要求撤销，避免一个图标同时出现在两类草稿。
+ * - 目标分类取当前分类草稿（含新增未推送分类）；同名处理读取“同名时”选项：追加 _A/_B/_C（默认）、覆盖、放弃移动。
+ * - 任何校验错误都不会留下半批草稿；覆盖会明确标记待覆盖行，最终在统一确认框再次列出。
+ */
+function handleMoveSelected() {
+  if (state.busy) return;
+  const checked = Array.from(document.querySelectorAll('#icon-library .delete-check:checked'));
+  if (!checked.length) return;
+  const targetName = $('library-move-target').value;
+  const targetEntry = state.categoryDraft.find((entry) => entry.name === targetName);
+  if (!targetEntry) { showBanner('请选择有效的目标分类（来自当前分类草稿）', 'error'); return; }
+  const conflictPolicy = $('library-move-conflict')?.value || 'suffix';
+  const policyLabel = conflictPolicy === 'overwrite' ? '覆盖移动' : conflictPolicy === 'skip' ? '放弃同名移动' : '追加名称移动';
+  const records = new Map(state.categories.flatMap((category) => category.files.map((file) => [file.path, { category, file }])));
+  const existingPaths = state.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
+  const plannedMoves = [...state.iconDraftMoves.values()];
+  const staged = []; let skipped = 0; let conflictSkipped = 0;
+  try {
+    for (const box of checked) {
+      const record = records.get(box.value);
+      if (!record) continue;
+      if (state.iconDraftRenames.has(record.file.path)) throw new Error(`图标“${record.file.name}”还有待重命名草稿，请先撤销重命名再移动`);
+      if (record.category.name === targetName) { skipped += 1; continue; }
+      const draft = planIconMove({ sourceCategory: record.category.name, fileName: record.file.name, targetCategory: targetName, existingPaths, renames: state.iconDraftRenames, moves: plannedMoves, conflictPolicy });
+      if (!draft) { if (conflictPolicy === 'skip') conflictSkipped += 1; continue; }
+      plannedMoves.push(draft); staged.push(draft);
+    }
+  } catch (error) {
+    showBanner(errorMessage(error), 'error');
+    setDraftStatus(errorMessage(error), 'error');
+    return;
+  }
+  if (!staged.length) {
+    const targetTitle = categoryDisplayTitle(targetName);
+    const message = conflictSkipped
+      ? `所选图标在目标分类“${targetTitle}”存在同名文件，已执行“${policyLabel}”：放弃 ${conflictSkipped} 个，没有加入移动草稿。${skipped ? `另有 ${skipped} 个已经在目标分类。` : ''}`
+      : `所选 ${skipped} 个图标已经在目标分类“${targetTitle}”中，无需移动。`;
+    showBanner(message, 'info'); setDraftStatus(message, ''); return;
+  }
+  for (const draft of staged) state.iconDraftMoves.set(draft.oldPath, draft);
+  const overwrites = staged.filter((draft) => draft.overwrite);
+  const renamedDrafts = staged.filter((draft) => draft.newName !== draft.oldName && !draft.overwrite);
+  const skippedNotes = [];
+  if (skipped) skippedNotes.push(`${skipped} 个已在目标分类已跳过`);
+  if (conflictSkipped) skippedNotes.push(`${conflictSkipped} 个同名已放弃移动`);
+  const notes = [];
+  if (overwrites.length) notes.push(`${overwrites.length} 个执行覆盖移动，将替换目标分类的同名原文件（${overwrites.map((d) => d.newName).join('、')}）`);
+  if (renamedDrafts.length) notes.push(`${renamedDrafts.length} 个执行追加名称移动（${renamedDrafts.map((d) => `${d.newName}`).join('、')}）`);
+  const extra = `${skippedNotes.length ? `；${skippedNotes.join('，')}` : ''}${notes.length ? `；其中 ${notes.join('；')}` : ''}`;
+  showBanner(`已将 ${staged.length} 个图标加入待移动到“${categoryDisplayTitle(targetName)}”的草稿（同名策略：${policyLabel}）${extra}。尚未推送，可在底部草稿箱统一保存并发布。`, overwrites.length ? 'warn' : 'ok');
+  renderLibrary();
+  setDraftStatus(`已暂存 ${staged.length} 个图标移动到“${categoryDisplayTitle(targetName)}”${extra}。可继续操作其它图标或设置，最后统一发布。`, '');
 }
 
 /** 放弃全部图标草稿（包括正在编辑但未确认的输入）。 */
@@ -2055,6 +2187,8 @@ function bindEvents() {
 
   // 图标管理：全选 / 标记删除 / 放弃草稿 / 统一保存 / 刷新内容
   $('delete-btn').addEventListener('click', handleDelete);
+  $('move-icons-btn').addEventListener('click', handleMoveSelected);
+  $('library-move-target').addEventListener('change', updateActionButtons);
   $('publish-all-btn').addEventListener('click', () => { void handlePublishAllDrafts(); });
   $('discard-all-btn').addEventListener('click', handleDiscardAllDrafts);
   // 所有输入/选择变更只更新本地草稿汇总，不直接推送；最终统一由草稿箱保存
