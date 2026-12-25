@@ -31,6 +31,106 @@
       "ext": ".png"
     },
     {
+      "name": "Apple_App_Store_Connect",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Books",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Developer",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Fitness",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Freeform",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_GarageBand",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Health",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Invites",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Keynote",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Logo",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Logo_矢量",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "Apple_Music-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Music_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_News",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Numbers",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Pages",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Podcasts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_Shortcuts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_iCloud",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple_iMovie",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Audiences",
       "type": "png",
       "ext": ".png"
