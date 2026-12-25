@@ -276,7 +276,7 @@
                 </div>
                 <section class="card form-card">
                     <div class="section-head">
-                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小。点击「重命名」原地修改名称（扩展名保持不变），点「确定」或按 Enter 只加入待保存草稿，可继续重命名其它图标；勾选后点「标记删除」也只加入待删除草稿，可随时撤销。待删除图标的位置允许被同批重命名的新文件直接覆盖。最后在底部草稿箱核对全部待发布内容并「统一保存并发布」。</p></div>
+                        <div class="card-heading"><h3>全部图标</h3><p>展开分类查看文件名与大小。点击「重命名」原地修改名称（扩展名保持不变），点「确定」或按 Enter 只加入待保存草稿。勾选图标后可在「移动到」选择目标分类，并在「同名时」选择<strong>覆盖移动</strong>、<strong>放弃同名移动</strong>或<strong>追加名称移动（_A / _B / _C）</strong>，再点「移动所选」批量加入待移动草稿；也可点「标记删除」加入待删除草稿，所有草稿均可撤销。待删除图标的位置允许被同批重命名的新文件直接覆盖。最后在底部草稿箱核对全部待发布内容并「统一保存并发布」。</p></div>
                         <div class="library-actions">
                             <button type="button" id="library-refresh-btn" class="btn btn-secondary btn-refresh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>刷新内容</button>
                             <button type="button" id="delete-btn" class="btn btn-danger" disabled>标记删除所选</button>
@@ -288,7 +288,18 @@
                             <span>全选全部图标</span>
                         </label>
                         <span id="selection-summary" class="selection-summary">已选 0 项</span>
-                        <span class="library-tip">支持跨分类全选；勾选后先标记为待删除，不会立即推送</span>
+                        <div class="library-move-group" role="group" aria-label="批量移动所选图标">
+                            <label for="library-move-target">移动到</label>
+                            <select id="library-move-target" aria-label="批量移动目标分类"></select>
+                            <label for="library-move-conflict" class="library-move-conflict-label">同名时</label>
+                            <select id="library-move-conflict" aria-label="移动遇到同名文件时的处理方式">
+                                <option value="suffix" selected>追加名称移动（_A / _B / _C）</option>
+                                <option value="overwrite">覆盖移动</option>
+                                <option value="skip">放弃同名移动</option>
+                            </select>
+                            <button type="button" id="move-icons-btn" class="btn btn-secondary btn-small" disabled>批量移动</button>
+                        </div>
+                        <span class="library-tip">支持跨分类勾选；移动和删除都只暂存草稿，不会立即推送</span>
                     </div>
                     <div id="icon-library" class="library"></div>
                 </section>
@@ -298,7 +309,7 @@
                 </div>
             </section>
         <div id="draft-save-bar" class="save-bar global-draft-bar" role="region" aria-label="全站草稿箱">
-            <div class="save-copy"><span class="save-check" aria-hidden="true">✓</span><div><strong id="draft-bar-title">草稿箱为空</strong><small id="draft-bar-hint">上传、分类、站点设置、字体、页脚和图标重命名/删除都先记在这里，最后统一推送一次。</small></div></div>
+            <div class="save-copy"><span class="save-check" aria-hidden="true">✓</span><div><strong id="draft-bar-title">草稿箱为空</strong><small id="draft-bar-hint">上传、分类、站点设置、字体、页脚和图标重命名/移动/删除都先记在这里，最后统一推送一次。</small></div></div>
             <div class="save-actions"><span id="draft-status" class="muted" aria-live="polite"></span><button type="button" id="discard-all-btn" class="btn btn-secondary" disabled>清空草稿箱</button><button type="button" id="publish-all-btn" class="btn btn-primary" disabled>统一保存并发布</button></div>
         </div>
         </div>

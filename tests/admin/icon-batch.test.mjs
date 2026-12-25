@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planIconRename, buildIconBatchPlan, iconBatchCommitMessage } from '../../admin/lib/icon-batch.mjs';
+import { planIconRename, planIconMove, buildIconBatchPlan, iconBatchCommitMessage } from '../../admin/lib/icon-batch.mjs';
 
 const P = (name, category = 'Common') => `public/icon/${category}/${name}`;
 const EXISTING = ['Common/A.png', 'Common/B.png', 'Common/C.png'].map((name) => P(name.split('/')[1], name.split('/')[0]));
@@ -78,4 +78,87 @@ test('统一保存前校验：空草稿、过期文件、同时重命名并删�
   assert.throws(() => buildIconBatchPlan({ existingPaths: EXISTING, renames: [rename, { ...rename }] }), /重复出现/);
   const deleteOnly = buildIconBatchPlan({ existingPaths: EXISTING, deletions: [P('B.png'), P('B.png')] });
   assert.deepEqual(deleteOnly.operations, []); assert.deepEqual(deleteOnly.deletions, [P('B.png')]); assert.equal(deleteOnly.deleteCount, 1);
+});
+
+
+test('移动同名策略「追加名称移动」：默认保留原名，遇到已有文件/先前移动目标/重命名目标占用时追加 _A、_B、_C…', () => {
+  const existing = ['public/icon/Common/Logo.png', 'public/icon/Common/Other.png', 'public/icon/Tools/Logo.png', 'public/icon/Tools/Logo_A.png', 'public/icon/Tools/Logo_B.png', 'public/icon/Apps/Existing.png'];
+  const first = planIconMove({ sourceCategory: 'Common', fileName: 'Logo.png', targetCategory: 'Tools', existingPaths: existing });
+  assert.deepEqual(first, { category: 'Common', targetCategory: 'Tools', oldPath: 'public/icon/Common/Logo.png', oldName: 'Logo.png', newPath: 'public/icon/Tools/Logo_C.png', newName: 'Logo_C.png', conflictPolicy: 'suffix' }, 'Tools 已有 Logo、Logo_A、Logo_B，自动追加 _C');
+  const move1 = planIconMove({ sourceCategory: 'Common', fileName: 'Other.png', targetCategory: 'Apps', existingPaths: existing });
+  assert.equal(move1.newName, 'Other.png');
+  const move2 = planIconMove({ sourceCategory: 'Tools', fileName: 'Other.png', targetCategory: 'Apps', existingPaths: existing, moves: [move1] });
+  assert.equal(move2.newName, 'Other_A.png'); assert.equal(move2.newPath, 'public/icon/Apps/Other_A.png');
+  const third = planIconMove({ sourceCategory: 'Tools', fileName: 'Third.png', targetCategory: 'Apps', existingPaths: existing, moves: [move1] });
+  assert.equal(third.newName, 'Third.png', '没有同名时保持原名，不加后缀');
+  const renameTarget = { category: 'Apps', oldPath: 'public/icon/Apps/Existing.png', oldName: 'Existing.png', newPath: 'public/icon/Apps/NewName.png', newName: 'NewName.png' };
+  const collideRenameTarget = planIconMove({ sourceCategory: 'Common', fileName: 'NewName.png', targetCategory: 'Apps', existingPaths: [...existing, 'public/icon/Common/NewName.png'], renames: [renameTarget] });
+  assert.equal(collideRenameTarget.newName, 'NewName_A.png');
+  assert.equal(planIconMove({ sourceCategory: 'Tools', fileName: 'Other.png', targetCategory: 'Apps', existingPaths: existing, moves: [move1], conflictPolicy: 'suffix' }).newName, 'Other_A.png');
+  assert.throws(() => planIconMove({ sourceCategory: 'Common', fileName: 'Logo.png', targetCategory: 'Common', existingPaths: existing }), /已经在目标分类/);
+  assert.throws(() => planIconMove({ sourceCategory: 'Common', fileName: 'Logo.png', targetCategory: 'Tools', existingPaths: existing, conflictPolicy: 'unknown' }), /同名处理方式无效/);
+});
+
+test('移动同名策略「覆盖移动」「放弃同名移动」与后缀序号生成', async () => {
+  const { iconMoveSuffix } = await import('../../admin/lib/icon-batch.mjs');
+  assert.deepEqual([1, 2, 3, 26, 27, 28, 52, 53, 702, 703].map(iconMoveSuffix), ['A', 'B', 'C', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
+  const existing = ['public/icon/A/Icon.png', 'public/icon/A/Unique.png', 'public/icon/A/icon-lower.png', 'public/icon/A/Icon-Lower.png', 'public/icon/B/Icon.png', 'public/icon/B/Other.png'];
+  // 覆盖移动：目标 B/Icon.png 已存在，写入实际旧路径替换；空闲名称保持正常移动
+  const overwrite = planIconMove({ sourceCategory: 'A', fileName: 'Icon.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'overwrite' });
+  assert.deepEqual(overwrite, { category: 'A', targetCategory: 'B', oldPath: 'public/icon/A/Icon.png', oldName: 'Icon.png', newPath: 'public/icon/B/Icon.png', newName: 'Icon.png', conflictPolicy: 'overwrite', overwrite: true });
+  const free = planIconMove({ sourceCategory: 'A', fileName: 'Unique.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'overwrite' });
+  assert.equal(free.newName, 'Unique.png'); assert.equal(free.overwrite, undefined, '目标无同名时不标记覆盖');
+  const caseOverwrite = planIconMove({ sourceCategory: 'A', fileName: 'icon-lower.png', targetCategory: 'B', existingPaths: [...existing, 'public/icon/B/Icon-Lower.png'], conflictPolicy: 'overwrite' });
+  assert.equal(caseOverwrite.newPath, 'public/icon/B/Icon-Lower.png'); assert.equal(caseOverwrite.overwrite, true, '忽略大小写命中已有文件时覆写实际路径，不产生两个大小写文件');
+  // 覆盖已有文件：files 写入目标路径；deletions 只清理来源，不把被覆盖目标置空
+  const plan = buildIconBatchPlan({ existingPaths: existing, moves: [overwrite] });
+  assert.deepEqual(plan.moveOperations, [overwrite]); assert.equal(plan.moveCount, 1); assert.equal(plan.deleteCount, 0);
+  assert.deepEqual(plan.deletions, ['public/icon/A/Icon.png'], 'B/Icon.png 被新 blob 替换，不删除');
+  assert.equal(iconBatchCommitMessage(plan), 'Move 1 icon via IconsHub admin');
+  // 若目标同名旧文件恰好也标记待删除：仍以覆盖写入优先，目标不置空，计为已被覆盖的待删除而非净删除
+  const planDelete = buildIconBatchPlan({ existingPaths: existing, moves: [overwrite], deletions: ['public/icon/B/Icon.png'] });
+  assert.deepEqual(planDelete.overwrittenDeletes, ['public/icon/B/Icon.png']); assert.deepEqual(planDelete.deletedPaths, []); assert.deepEqual(planDelete.deletions, ['public/icon/A/Icon.png']); assert.equal(planDelete.deleteCount, 0);
+  // 不允许覆盖另一条待保存草稿的新输出／同一批多个同名移动同时写同一目标
+  const renameInDest = { category: 'B', oldPath: 'public/icon/B/Other.png', oldName: 'Other.png', newPath: 'public/icon/B/NewName.png', newName: 'NewName.png' };
+  assert.throws(() => planIconMove({ sourceCategory: 'A', fileName: 'Unique.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'unknown' }), /同名处理方式无效/);
+  assert.throws(() => planIconMove({ sourceCategory: 'A', fileName: 'NewName.png', targetCategory: 'B', existingPaths: [...existing, 'public/icon/A/NewName.png'], renames: [renameInDest], conflictPolicy: 'overwrite' }), /同时被另一条待保存草稿写入/);
+  assert.throws(() => planIconMove({ sourceCategory: 'C', fileName: 'Icon.png', targetCategory: 'B', existingPaths: [...existing, 'public/icon/C/Icon.png'], moves: [overwrite], conflictPolicy: 'overwrite' }), /同时被另一条待保存草稿写入/);
+  // 放弃同名移动：已有文件、先前移动目标、待重命名输出都跳过返回 null；目标空闲才生成草稿
+  assert.equal(planIconMove({ sourceCategory: 'A', fileName: 'Icon.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'skip' }), null);
+  assert.equal(planIconMove({ sourceCategory: 'A', fileName: 'Other.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'skip' }), null);
+  const skipFree = planIconMove({ sourceCategory: 'A', fileName: 'Unique.png', targetCategory: 'B', existingPaths: existing, conflictPolicy: 'skip' });
+  assert.equal(skipFree.newName, 'Unique.png'); assert.equal(skipFree.conflictPolicy, 'skip'); assert.equal(skipFree.overwrite, undefined);
+  const firstMove = planIconMove({ sourceCategory: 'A', fileName: 'Unique.png', targetCategory: 'B', existingPaths: existing });
+  assert.equal(planIconMove({ sourceCategory: 'C', fileName: 'Unique.png', targetCategory: 'B', existingPaths: [...existing, 'public/icon/C/Unique.png'], moves: [firstMove], conflictPolicy: 'skip' }), null, '同一批先到先得，后一个同名被放弃');
+  assert.equal(planIconMove({ sourceCategory: 'A', fileName: 'NewName.png', targetCategory: 'B', existingPaths: [...existing, 'public/icon/A/NewName.png'], renames: [renameInDest], conflictPolicy: 'skip' }), null);
+});
+
+test('统一计划支持同时重命名、跨分类移动、删除：移动新路径计入 files，原路径计入 deletions 但不计为删除数量', () => {
+  const existing = ['public/icon/Common/Move.png', 'public/icon/Common/Tool.png', 'public/icon/Common/Old.png', 'public/icon/Tools/Pick.png', 'public/icon/Tools/Stay.png'];
+  const move = planIconMove({ sourceCategory: 'Common', fileName: 'Move.png', targetCategory: 'Tools', existingPaths: existing });
+  const move2 = planIconMove({ sourceCategory: 'Tools', fileName: 'Stay.png', targetCategory: 'Common', existingPaths: existing, moves: [move] });
+  const rename = planIconRename({ category: 'Common', oldName: 'Tool.png', newName: 'Tool2.png', existingPaths: existing, renames: [move, move2] });
+  const plan = buildIconBatchPlan({ existingPaths: existing, renames: [rename], moves: [move, move2], deletions: ['public/icon/Common/Old.png'] });
+  assert.deepEqual(plan.renameOperations.map((o) => [o.oldName, o.newName]), [['Tool.png', 'Tool2.png']]);
+  assert.deepEqual(plan.moveOperations.map((o) => [o.oldPath, o.newPath]), [['public/icon/Common/Move.png', 'public/icon/Tools/Move.png'], ['public/icon/Tools/Stay.png', 'public/icon/Common/Stay.png']]);
+  assert.deepEqual(plan.operations, [...plan.renameOperations, ...plan.moveOperations]);
+  assert.equal(plan.renameCount, 1); assert.equal(plan.moveCount, 2); assert.equal(plan.deleteCount, 1);
+  assert.deepEqual(plan.deletedPaths, ['public/icon/Common/Old.png']);
+  assert.deepEqual(plan.deletions, ['public/icon/Common/Old.png', 'public/icon/Common/Tool.png', 'public/icon/Common/Move.png', 'public/icon/Tools/Stay.png'], '显式删除 + 重命名旧路径 + 两个移动旧路径');
+  assert.equal(iconBatchCommitMessage(plan), 'Rename 1 icon, Move 2 icons and delete 1 icon via IconsHub admin');
+  assert.equal(iconBatchCommitMessage({ renameCount: 0, moveCount: 2, deleteCount: 0 }), 'Move 2 icons via IconsHub admin');
+  assert.equal(iconBatchCommitMessage({ renameCount: 0, moveCount: 1, deleteCount: 3 }), 'Move 1 icon and delete 3 icons via IconsHub admin');
+});
+
+test('移动保存校验：图标已不存在、暂存后目标被占用、同时待移除/待移动均拒绝，不默默写错位置', () => {
+  const existing = ['public/icon/A/Icon.png', 'public/icon/B/Icon.png', 'public/icon/C/Icon.png'];
+  const move = planIconMove({ sourceCategory: 'A', fileName: 'Icon.png', targetCategory: 'B', existingPaths: ['public/icon/A/Icon.png'] });
+  assert.equal(move.newName, 'Icon.png');
+  assert.throws(() => buildIconBatchPlan({ existingPaths: existing, moves: [move] }), /移动目标.*已被占用或草稿已变化/, '现在目标分类出现同名文件，原暂存目标 B/Icon.png 不再有效，应撤销后按新策略重新移动');
+  assert.throws(() => buildIconBatchPlan({ existingPaths: ['public/icon/A/Icon.png'], moves: [{ ...move, newPath: 'public/icon/B/Ghost.png', newName: 'Ghost.png' }] }), /已被占用或草稿已变化/);
+  const weird = { ...move, oldPath: 'public/icon/A/Missing.png' };
+  assert.throws(() => buildIconBatchPlan({ existingPaths: ['public/icon/A/Icon.png'], moves: [weird] }), /已不存在/);
+  assert.throws(() => buildIconBatchPlan({ existingPaths: existing, moves: [move], deletions: ['public/icon/A/Icon.png'] }), /不能同时标记为待移动和待删除/);
+  const renameSame = planIconRename({ category: 'A', oldName: 'Icon.png', newName: 'New.png', existingPaths: existing });
+  assert.throws(() => buildIconBatchPlan({ existingPaths: existing, renames: [renameSame], moves: [move] }), /同时出现在重命名\/移动草稿/);
 });
