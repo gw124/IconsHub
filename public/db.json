@@ -1,4 +1,66 @@
 {
+  "Personal Assets": [
+    {
+      "name": "Wen",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_ICO",
+      "type": "ico",
+      "ext": ".ico"
+    },
+    {
+      "name": "樂_圆",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_圆_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方_A",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
   "Common": [
     {
       "name": "10000",
@@ -967,200 +1029,6 @@
       "ext": ".png"
     }
   ],
-  "Personal Assets": [
-    {
-      "name": "Wen",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_C",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_ICO",
-      "type": "ico",
-      "ext": ".ico"
-    },
-    {
-      "name": "樂_圆",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_圆_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方_A",
-      "type": "png",
-      "ext": ".png"
-    }
-  ],
-  "Uncategorized": [
-    {
-      "name": "2FA",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Calibreweb",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Earth",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Fingerprint_奶白",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Fingerprint_白底",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Fingerprint_矢量",
-      "type": "svg",
-      "ext": ".svg"
-    },
-    {
-      "name": "Fingerprint_透明",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Iptv",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Ipw.cn",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Ku",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Linkace_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Linkace_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Music",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Myicon",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Myicon",
-      "type": "svg",
-      "ext": ".svg"
-    },
-    {
-      "name": "QR_Code",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "QR_Code_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "QR_Code_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "QR_Code_C",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "SpiralBall",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Terminal",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Time",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Ugos-pro",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Zimuku",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "other",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "亚洲",
-      "type": "png",
-      "ext": ".png"
-    }
-  ],
   "Apple Series": [
     {
       "name": "Activity Monitor",
@@ -1649,6 +1517,138 @@
     },
     {
       "name": "iTunes Store",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
+  "Uncategorized": [
+    {
+      "name": "2FA",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Calibreweb",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Earth",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_奶白",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_白底",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_矢量",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "Fingerprint_透明",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Iptv",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ipw.cn",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ku",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Linkace_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Linkace_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Music",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Myicon",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Myicon",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "QR_Code",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "SpiralBall",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Terminal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Time",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ugos-pro",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Zimuku",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "other",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "亚洲",
       "type": "png",
       "ext": ".png"
     }
