@@ -256,11 +256,6 @@
       "ext": ".png"
     },
     {
-      "name": "Macos",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Mercury_A",
       "type": "png",
       "ext": ".png"
@@ -1386,6 +1381,11 @@
       "name": "Logo_矢量",
       "type": "svg",
       "ext": ".svg"
+    },
+    {
+      "name": "MacOS",
+      "type": "png",
+      "ext": ".png"
     },
     {
       "name": "Magnifier",
