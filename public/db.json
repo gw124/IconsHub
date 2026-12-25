@@ -1433,6 +1433,11 @@
       "ext": ".png"
     },
     {
+      "name": "Music_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "News",
       "type": "png",
       "ext": ".png"
