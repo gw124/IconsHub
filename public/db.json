@@ -31,16 +31,6 @@
       "ext": ".png"
     },
     {
-      "name": "Apple",
-      "type": "jpeg",
-      "ext": ".jpeg"
-    },
-    {
-      "name": "Apple_Music",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Audiences",
       "type": "png",
       "ext": ".png"
@@ -482,11 +472,6 @@
     },
     {
       "name": "Zhihu",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "iCloud",
       "type": "png",
       "ext": ".png"
     },
