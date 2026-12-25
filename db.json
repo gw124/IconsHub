@@ -301,11 +301,6 @@
       "ext": ".png"
     },
     {
-      "name": "Translate",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Tumblr",
       "type": "png",
       "ext": ".png"
@@ -1708,11 +1703,6 @@
       "ext": ".png"
     },
     {
-      "name": "Microsoft Word-2",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Microsoft Word",
       "type": "png",
       "ext": ".png"
@@ -2220,11 +2210,6 @@
       "ext": ".png"
     },
     {
-      "name": "Google",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Google_A",
       "type": "png",
       "ext": ".png"
@@ -2291,11 +2276,6 @@
     },
     {
       "name": "YouTube",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Youtube_A",
       "type": "png",
       "ext": ".png"
     },
