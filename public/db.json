@@ -1363,7 +1363,107 @@
       "ext": ".png"
     },
     {
+      "name": "Invites",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Journal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Keynote",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Logo",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Logo_矢量",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "Magnifier",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Mail",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Maps",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Measure",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Messages",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Migration Assistant",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Mission Control",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Music Classical",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Music",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Music_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "News",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Notes",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "iCloud",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "iMovie",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "iPhone Mirroring",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "iTunes Store",
       "type": "png",
       "ext": ".png"
     }
