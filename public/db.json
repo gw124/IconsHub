@@ -151,16 +151,6 @@
       "ext": ".png"
     },
     {
-      "name": "Finder",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Finder_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Gaodemap",
       "type": "png",
       "ext": ".png"
@@ -1274,6 +1264,106 @@
     },
     {
       "name": "Developer",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Dictionary",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Disk Utility",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "FaceTime",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Files",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Final Cut Camera",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Final Cut Pro",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Find My",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "FindMy",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Finder",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Finder_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fitness",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Font Book",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Freeform",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Games",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "GarageBand",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Health",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Home",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Image Capture",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Image Playground",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "iCloud",
       "type": "png",
       "ext": ".png"
     }
