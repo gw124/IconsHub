@@ -1,66 +1,4 @@
 {
-  "Personal Assets": [
-    {
-      "name": "Wen",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_C",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_ICO",
-      "type": "ico",
-      "ext": ".ico"
-    },
-    {
-      "name": "樂_圆",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_圆_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方_A",
-      "type": "png",
-      "ext": ".png"
-    }
-  ],
   "Common": [
     {
       "name": "10000",
@@ -1029,6 +967,190 @@
       "ext": ".png"
     }
   ],
+  "Personal Assets": [
+    {
+      "name": "Wen",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_ICO",
+      "type": "ico",
+      "ext": ".ico"
+    },
+    {
+      "name": "樂_圆",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_圆_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方_A",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
+  "Uncategorized": [
+    {
+      "name": "2FA",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Box",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Calibreweb",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Earth",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_奶白",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_白底",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Fingerprint_矢量",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "Fingerprint_透明",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Iptv",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ipw.cn",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ku",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Linkace_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Linkace_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Music",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QR_Code_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "SpiralBall",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Terminal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Time",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Ugos-pro",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Zimuku",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "other",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
   "Apple Series": [
     {
       "name": "Activity Monitor",
@@ -1521,134 +1643,484 @@
       "ext": ".png"
     }
   ],
-  "Uncategorized": [
+  "Microsoft Series": [
     {
-      "name": "2FA",
+      "name": "Calculator",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Calibreweb",
+      "name": "Calendar",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Earth",
+      "name": "Clock",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Fingerprint_奶白",
+      "name": "Command Prompt",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Fingerprint_白底",
+      "name": "Copilot",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Fingerprint_矢量",
-      "type": "svg",
-      "ext": ".svg"
-    },
-    {
-      "name": "Fingerprint_透明",
+      "name": "Dynamics 365 Business Central",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Iptv",
+      "name": "Dynamics 365 for phones",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Ipw.cn",
+      "name": "Feedback Hub",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Ku",
+      "name": "File Explorer",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Linkace_A",
+      "name": "Gallery",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Linkace_B",
+      "name": "Get Help",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Music",
+      "name": "Groove Music",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Myicon",
+      "name": "Intune Company Portal",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Myicon",
-      "type": "svg",
-      "ext": ".svg"
-    },
-    {
-      "name": "QR_Code",
+      "name": "Link to Windows",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "QR_Code_A",
+      "name": "Live Captions",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "QR_Code_B",
+      "name": "MSN",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "QR_Code_C",
+      "name": "Magnifier",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "SpiralBall",
+      "name": "Mahjong by Microsoft",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Terminal",
+      "name": "Mail",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Time",
+      "name": "Maps",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Ugos-pro",
+      "name": "Media Player",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Zimuku",
+      "name": "Microsoft 365 Admin",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "other",
+      "name": "Microsoft 365",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "亚洲",
+      "name": "Microsoft Authenticator",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Azure",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Bing Search",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Cloud Switcher",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Copilot",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Defender - Security",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Designer",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Dragon Copilot",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Edge-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Edge",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Events",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Excel-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Excel",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Family Safety",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Loop",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft MyHub",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft OneDrive",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft OneNote-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft OneNote",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Outlook",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Planner",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Power BI",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft PowerPoint-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft PowerPoint",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Selfie",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft SharePoint",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Solitaire Collection",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Store",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Sudoku",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Teams",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft To Do",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Translator",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Warehouse Management",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Word-2",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Word",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Microsoft Wordament",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Movies & TV",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Narrator",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Notepad",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "On-Screen Keyboard",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "OneDrive",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Outlook",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Paint",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "People",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Phone",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Photos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Power Apps Mobile Preview",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Power Apps",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Power Automate",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Quick Assist",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Remote Desktop",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Seeing AI",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Settings",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Skype for Business",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Snipping Tool",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Sticky Notes",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Task Manager",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Teams",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Tips",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "To Do",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Viva Engage",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Voice Access",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Voice Recorder",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Weather",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Whiteboard",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows App Mobile",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows Backup",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows Sandbox",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows Security",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows Terminal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Windows",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "XBOX Family Settings",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "XBOX",
       "type": "png",
       "ext": ".png"
     }
