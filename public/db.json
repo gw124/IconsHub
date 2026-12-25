@@ -1448,6 +1448,106 @@
       "ext": ".png"
     },
     {
+      "name": "Numbers",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Pages",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Passwords",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Phone",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Photo Booth",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Photos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Podcasts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Preview",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "QuickTime Player",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Reminders",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Safari",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Screenshot",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Script Editor",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Settings",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Shazam",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Shortcuts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Siri AI",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Siri",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Sports",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Spotlight",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "iCloud",
       "type": "png",
       "ext": ".png"
