@@ -10,6 +10,7 @@ import {
   fetchGitHubUser,
   readRepositoryFile,
   publishCommit,
+  publishCommitBatches,
   findPublishRun,
 } from '../../admin/lib/github.mjs';
 
@@ -191,4 +192,64 @@ test('publishCommit 支持同时上传图标与批量删除：tree 中新文件�
   const withMetadata = await publishCommit({ token: 'tok', owner: 'gw124', repo: 'IconsHub', branch: 'main', message: 'm', files: [...Array.from({ length: 20 }, (_, i) => ({ path: `public/icon/NewCat/${i}.png`, base64: 'eA==' })), { path: 'category-titles.json', base64: 'e30K' }], fetchImpl });
   assert.equal(withMetadata.commitSha, 'commitB');
   await assert.rejects(() => publishCommit({ token: 't', owner: 'o', repo: 'r', branch: 'main', message: 'm', files: Array.from({ length: 22 }, (_, i) => ({ path: `${i}.png`, base64: 'eA==' })), fetchImpl }), /单次最多提交 21 个文件/);
+});
+
+
+test('publishCommitBatches：多批各自守 21 文件 / 20 删除上限，parent 链全部生成后仅一次更新分支引用', async () => {
+  const calls = []; let blobSeq = 0; let treeSeq = 0; let commitSeq = 0; let refUpdates = 0;
+  const fetchImpl = async (url, init) => {
+    const path = new URL(url).pathname.replace('/repos/gw124/IconsHub', ''); const method = init.method; const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ method, path, body });
+    if (method === 'GET' && path === '/git/ref/heads/main') return jsonResponse({ object: { sha: 'headA' } });
+    if (method === 'GET' && path === '/git/commits/headA') return jsonResponse({ tree: { sha: 'treeA' } });
+    if (method === 'GET' && path === '/git/trees/treeA') return jsonResponse({ tree: [], truncated: false });
+    if (method === 'POST' && path === '/git/blobs') { blobSeq += 1; return jsonResponse({ sha: `blob${blobSeq}` }, 201); }
+    if (method === 'POST' && path === '/git/trees') { treeSeq += 1; return jsonResponse({ sha: `tree${treeSeq}` }, 201); }
+    if (method === 'POST' && path === '/git/commits') { commitSeq += 1; return jsonResponse({ sha: `commit${commitSeq}` }, 201); }
+    if (method === 'PATCH' && path === '/git/refs/heads/main') { refUpdates += 1; return jsonResponse({ object: { sha: body.sha } }); }
+    return jsonResponse({ message: `unexpected ${method} ${path}` }, 500);
+  };
+  const batches = [
+    { message: 'batch one', files: [{ path: 'a.png', base64: 'YQ==' }, { path: 'b.png', base64: 'Yg==' }], deletions: ['old.png'] },
+    { message: 'batch two', files: [{ path: 'c.png', base64: 'Yw==' }], deletions: [] },
+  ];
+  const progress = [];
+  const result = await publishCommitBatches({ token: 't', owner: 'gw124', repo: 'IconsHub', branch: 'main', batches, fetchImpl, onProgress: (e) => progress.push(e) });
+  assert.equal(result.batchCount, 2); assert.equal(result.commitSha, 'commit2'); assert.equal(result.treeSha, 'tree2');
+  assert.deepEqual(result.commits, [{ commitSha: 'commit1', treeSha: 'tree1', message: 'batch one' }, { commitSha: 'commit2', treeSha: 'tree2', message: 'batch two' }]);
+  const trees = calls.filter((c) => c.path === '/git/trees'); const commits = calls.filter((c) => c.path === '/git/commits'); const patches = calls.filter((c) => c.method === 'PATCH');
+  assert.deepEqual(trees.map((c) => c.body.base_tree), ['treeA', 'tree1'], '第二批基于第一批生成的 tree');
+  assert.deepEqual(trees[0].body.tree, [{ path: 'a.png', mode: '100644', type: 'blob', sha: 'blob1' }, { path: 'b.png', mode: '100644', type: 'blob', sha: 'blob2' }, { path: 'old.png', mode: '100644', type: 'blob', sha: null }]);
+  assert.deepEqual(commits.map((c) => [c.body.message, c.body.parents]), [['batch one', ['headA']], ['batch two', ['commit1']]], '提交首尾相接形成 parent 链');
+  assert.equal(refUpdates, 1, '生成全部提交后只更新一次引用'); assert.equal(patches[0].body.sha, 'commit2'); assert.equal(patches[0].body.force, false);
+  assert.deepEqual(progress.filter((e) => e.stage === 'blob').map((e) => [e.batch, e.batches, e.index, e.total]), [[1, 2, 1, 2], [1, 2, 2, 2], [2, 2, 1, 1]]);
+  assert.equal(progress.at(-1).stage, 'done');
+});
+
+test('publishCommitBatches：拒绝空批 / 超单批上限；分支并发冲突时从最新头重建整条链', async () => {
+  let fetchCount = 0;
+  const noFetch = async () => { fetchCount += 1; return jsonResponse({}, 500); };
+  await assert.rejects(() => publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: [], fetchImpl: noFetch }), /没有需要提交的分批内容/);
+  await assert.rejects(() => publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: [{ files: [], deletions: [] }], fetchImpl: noFetch }), /第 1 批没有需要提交/);
+  await assert.rejects(() => publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: [{ files: Array.from({ length: 22 }, (_, i) => ({ path: `${i}.png`, base64: 'eA==' })), deletions: [] }], fetchImpl: noFetch }), /第 1 批超过单次最多提交 21 个文件/);
+  await assert.rejects(() => publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: [{ files: [], deletions: Array.from({ length: 21 }, (_, i) => `${i}.png`) }], fetchImpl: noFetch }), /第 1 批超过单次最多删除 20 个文件/);
+  await assert.rejects(() => publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: [{ files: [{ path: 'a.png', base64: 'eA==' }], deletions: ['/abs.png'] }, { files: [], deletions: [] }], fetchImpl: noFetch }), /第 1 批待删除文件路径无效/);
+  assert.equal(fetchCount, 0, '非法批次在访问网络前整体拒绝');
+
+  let treeSeq = 0; let commitSeq = 0; let patches = 0; let heads = 0; const commitParents = [];
+  const conflictFetch = async (url, init) => {
+    const path = new URL(url).pathname.replace('/repos/o/r', ''); const method = init.method; const body = init.body ? JSON.parse(init.body) : undefined;
+    if (method === 'GET' && path === '/git/ref/heads/main') { heads += 1; return jsonResponse({ object: { sha: 'headA' } }); }
+    if (method === 'GET' && path === '/git/commits/headA') return jsonResponse({ tree: { sha: 'treeA' } });
+    if (method === 'GET' && path === '/git/trees/treeA') return jsonResponse({ tree: [], truncated: false });
+    if (method === 'POST' && path === '/git/blobs') return jsonResponse({ sha: 'blobX' }, 201);
+    if (method === 'POST' && path === '/git/trees') { treeSeq += 1; return jsonResponse({ sha: `tree${treeSeq}` }, 201); }
+    if (method === 'POST' && path === '/git/commits') { commitSeq += 1; commitParents.push(body.parents[0]); return jsonResponse({ sha: `commit${commitSeq}` }, 201); }
+    if (method === 'PATCH' && path === '/git/refs/heads/main') { patches += 1; if (patches === 1) return jsonResponse({ message: 'Reference update failed' }, 422); return jsonResponse({ object: { sha: body.sha } }); }
+    return jsonResponse({ message: `unexpected ${method} ${path}` }, 500);
+  };
+  const two = [{ message: 'one', files: [{ path: 'a', base64: 'eA==' }], deletions: [] }, { message: 'two', files: [{ path: 'b', base64: 'eA==' }], deletions: [] }];
+  // 冲突重试会等待 700ms；只跑这一处真实等待
+  const result = await publishCommitBatches({ token: 't', owner: 'o', repo: 'r', branch: 'main', batches: two, fetchImpl: conflictFetch });
+  assert.equal(result.commitSha, 'commit4'); assert.equal(patches, 2); assert.equal(heads, 2, '重试从最新分支头重新开始'); assert.equal(commitSeq, 4, '冲突后重建整条两批提交链'); assert.deepEqual(commitParents, ['headA', 'commit1', 'headA', 'commit3']);
 });

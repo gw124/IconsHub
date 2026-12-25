@@ -7,9 +7,9 @@
 
 export const GITHUB_API = 'https://api.github.com';
 
-/** 单次 Git Data API 提交允许携带的业务文件数（配置 1 个 / 图标单批最多 20 个 / 删除最多 20 个）。 */
+/** 单个 commit 最多删除的路径数（publishCommitBatches 会自动拆批，草稿总量不受此限制）。 */
 export const MAX_FILES_PER_COMMIT = 20;
-/** 写入文件上限：单批最多 20 个图标之外，允许同一提交附带 1 个 category-titles.json 分类登记文件。 */
+/** 单个 commit 最多写入的文件内容数（配置/分类元数据、重命名新副本、上传图标共用）；草稿箱推送时自动按此拆批。 */
 export const MAX_FILE_BLOBS_PER_COMMIT = MAX_FILES_PER_COMMIT + 1;
 
 export class GitHubApiError extends Error {
@@ -205,6 +205,72 @@ export async function publishCommit({
       const conflict = error instanceof GitHubApiError && (error.status === 409 || error.status === 422) && attempt < 4;
       if (!conflict) throw error;
       onProgress({ stage: 'retry', text: '配置分支刚有新提交，正在基于最新内容重试…' });
+      await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+    }
+  }
+  throw new GitHubApiError('提交冲突重试次数已用尽，请刷新后重试');
+}
+
+/**
+ * 草稿箱分批提交：单次推送可包含多个连续 commit（一次 ref 快进），每批仍严格执行单提交上限。
+ * - 每批 files ≤ MAX_FILE_BLOBS_PER_COMMIT，deletions ≤ MAX_FILES_PER_COMMIT；空批拒绝。
+ * - 所有批次构成 parent 链：第 N 批基于第 N-1 批生成的 tree / commit；全部构建完成后才更新一次分支引用。
+ * - 只在最后更新 ref，因此任一中间步骤失败时线上分支完全不变；并发更新会从最新分支头重建整条链重试。
+ * - 返回最后 commitSha / treeSha 以及全部 commits（供后台显示批次数量）。
+ * batches: [{ message, files:[{path,base64}], deletions:[path] }]
+ */
+export async function publishCommitBatches({ token, owner, repo, branch, batches = [], fetchImpl, onProgress = () => {} }) {
+  const opts = { fetchImpl };
+  if (!Array.isArray(batches) || batches.length === 0) throw new Error('没有需要提交的分批内容');
+  for (let b = 0; b < batches.length; b++) {
+    const batch = batches[b];
+    if (!batch || typeof batch !== 'object' || !Array.isArray(batch.files) || !Array.isArray(batch.deletions)) throw new Error(`第 ${b + 1} 批提交内容格式无效`);
+    if (batch.files.length === 0 && batch.deletions.length === 0) throw new Error(`第 ${b + 1} 批没有需要提交的变更`);
+    if (batch.files.length > MAX_FILE_BLOBS_PER_COMMIT) throw new Error(`第 ${b + 1} 批超过单次最多提交 ${MAX_FILE_BLOBS_PER_COMMIT} 个文件`);
+    if (batch.deletions.length > MAX_FILES_PER_COMMIT) throw new Error(`第 ${b + 1} 批超过单次最多删除 ${MAX_FILES_PER_COMMIT} 个文件`);
+    for (const file of batch.files) {
+      if (!file || typeof file.path !== 'string' || !file.path || typeof file.base64 !== 'string') throw new Error(`第 ${b + 1} 批待提交文件信息无效`);
+    }
+    for (const path of batch.deletions) {
+      if (typeof path !== 'string' || !path || path.startsWith('/') || path.includes('\\') || path.includes('\0') || path.split('/').includes('..')) throw new Error(`第 ${b + 1} 批待删除文件路径无效`);
+    }
+  }
+  const totalBatches = batches.length;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const snapshot = await getBranchSnapshot(token, owner, repo, branch, opts);
+    let parentSha = snapshot.headSha;
+    let baseTreeSha = snapshot.treeSha;
+    const commits = [];
+    for (let b = 0; b < totalBatches; b++) {
+      const batch = batches[b];
+      const batchMessage = typeof batch.message === 'string' && batch.message.trim() ? batch.message.trim() : `IconsHub draft batch ${b + 1}/${totalBatches}`;
+      const entries = [];
+      for (let i = 0; i < batch.files.length; i++) {
+        const file = batch.files[i];
+        onProgress({ stage: 'blob', batch: b + 1, batches: totalBatches, index: i + 1, total: batch.files.length, text: `第 ${b + 1}/${totalBatches} 批 · 写入文件 ${i + 1}/${batch.files.length}：${file.path}` });
+        const blob = await githubRequest(token, 'POST', `/repos/${owner}/${repo}/git/blobs`, { ...opts, body: { content: file.base64, encoding: 'base64' } });
+        if (!blob || typeof blob.sha !== 'string') throw new GitHubApiError(`写入 ${file.path} 失败`);
+        entries.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
+      }
+      for (const path of batch.deletions) entries.push({ path, mode: '100644', type: 'blob', sha: null });
+      onProgress({ stage: 'tree', batch: b + 1, batches: totalBatches, text: `第 ${b + 1}/${totalBatches} 批 · 生成目录树…` });
+      const tree = await githubRequest(token, 'POST', `/repos/${owner}/${repo}/git/trees`, { ...opts, body: { base_tree: baseTreeSha, tree: entries } });
+      if (!tree || typeof tree.sha !== 'string') throw new GitHubApiError(`创建第 ${b + 1} 批目录树失败`);
+      onProgress({ stage: 'commit', batch: b + 1, batches: totalBatches, text: `第 ${b + 1}/${totalBatches} 批 · 创建提交…` });
+      const commit = await githubRequest(token, 'POST', `/repos/${owner}/${repo}/git/commits`, { ...opts, body: { message: batchMessage, tree: tree.sha, parents: [parentSha] } });
+      if (!commit || typeof commit.sha !== 'string') throw new GitHubApiError(`创建第 ${b + 1} 批提交失败`);
+      parentSha = commit.sha; baseTreeSha = tree.sha;
+      commits.push({ commitSha: commit.sha, treeSha: tree.sha, message: batchMessage });
+    }
+    onProgress({ stage: 'ref', batch: totalBatches, batches: totalBatches, text: `全部 ${totalBatches} 个提交已生成，正在一次推送 ${branch} 分支…` });
+    try {
+      await githubRequest(token, 'PATCH', `/repos/${owner}/${repo}/git/refs/heads/${encodeRefPath(branch)}`, { ...opts, body: { sha: parentSha, force: false } });
+      onProgress({ stage: 'done', batches: totalBatches, commitSha: parentSha, text: `已分批提交 ${totalBatches} 批并一次推送` });
+      return { commitSha: parentSha, treeSha: baseTreeSha, commits, batchCount: totalBatches };
+    } catch (error) {
+      const conflict = error instanceof GitHubApiError && (error.status === 409 || error.status === 422) && attempt < 4;
+      if (!conflict) throw error;
+      onProgress({ stage: 'retry', batches: totalBatches, text: '配置分支刚有新提交，正在基于最新内容重建分批提交…' });
       await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
     }
   }

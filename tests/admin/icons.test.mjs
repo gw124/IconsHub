@@ -17,7 +17,7 @@ import {
 
 test('支持的图标格式与扫描器一致：png/jpg/jpeg/svg/webp/ico', () => {
   assert.deepEqual([...ICON_EXTENSIONS], ['.png', '.jpg', '.jpeg', '.svg', '.webp', '.ico']);
-  assert.equal(MAX_UPLOAD_FILES, 20);
+  assert.equal(MAX_UPLOAD_FILES, 500, '草稿箱可批量选择 500 个，实际按单批上限自动分批推送');
   assert.equal(MAX_ICON_BYTES, 20 * 1024 * 1024);
   assert.equal(MAX_UPLOAD_BYTES, 100 * 1024 * 1024);
   for (const [name, kind] of [['a.PNG', 'png'], ['b.JPG', 'jpg'], ['c.Jpeg', 'jpeg'], ['d.svg', 'svg'], ['e.WebP', 'webp'], ['f.ICO', 'ico'], ['dir/with/中文 名.png', 'png']]) {
