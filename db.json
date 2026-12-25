@@ -1428,11 +1428,6 @@
       "ext": ".png"
     },
     {
-      "name": "Music",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Music_A",
       "type": "png",
       "ext": ".png"
@@ -1544,6 +1539,91 @@
     },
     {
       "name": "Spotlight",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Stickies",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Stocks",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Store",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Support",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "System Information",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "System Settings",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "TV",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Terminal",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "TestFlight",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "TextEdit",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Time Machine",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Tips",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Translate",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Voice Memos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wallet",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Watch",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Weather",
       "type": "png",
       "ext": ".png"
     },
