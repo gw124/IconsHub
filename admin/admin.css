@@ -800,3 +800,10 @@ select.font-control:disabled { background-color: #f1f4f8; background-image: url(
 .media-moving-top .media-size { margin-left: auto; }
 .media-moving-label .media-move-destination { display: block; flex: none; max-width: none; overflow: visible; padding-left: 0.12rem; color: #176487; font-size: 0.75rem; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .media-moving-label .media-move-destination.is-overwrite { color: #a34d0b; }
+
+/* 全站草稿箱本机自动暂存状态（IndexedDB；真正上云仍需点击统一保存并发布） */
+.draft-persist-state { display: block; margin-top: 0.12rem; font-size: 0.7rem; line-height: 1.45; color: #86efac; }
+.draft-persist-state:empty { display: none; }
+.draft-persist-state.is-saving { color: #fde68a; }
+.draft-persist-state.is-saved { color: #86efac; }
+.draft-persist-state.is-error { color: #fecaca; }

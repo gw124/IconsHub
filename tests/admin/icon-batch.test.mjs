@@ -49,6 +49,7 @@ test('统一保存计划：多个重命名与删除合并一次提交；删除�
   assert.deepEqual(replace.operations.map((op) => [op.oldName, op.newName]), [['C.png', 'B.png']]);
   assert.deepEqual(replace.deletedPaths, [P('A.png')]);
   assert.deepEqual(replace.overwrittenDeletes, [P('B.png')]);
+  assert.deepEqual(replace.explicitDeletions, [P('B.png'), P('A.png')], '显式标记的 B、A 都先删除；其中 B 之后由重命名重新写入');
   assert.deepEqual(replace.deletions, [P('A.png'), P('C.png')], 'B 是新目标必须保留；只删除未占用的 A 和来源 C');
   assert.equal(replace.renameCount, 1); assert.equal(replace.deleteCount, 1);
   assert.equal(iconBatchCommitMessage(replace), 'Rename 1 icon and delete 1 icon via IconsHub admin');
