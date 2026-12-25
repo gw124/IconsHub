@@ -1,8 +1,9 @@
 // IconsHub Service Worker
 // 缓存图标与静态资源。所有路径都相对站点根目录（SW 所在位置）解析，兼容 user.github.io/IconsHub/ 子路径部署。
-// v3：图标改为网络优先（no-cache 条件校验），避免删除后同名重传仍命中旧缓存；离线才回退本地缓存。
+// v4：页面 HTML / JS / CSS 与 JSON 同样强制 no-cache 条件校验，部署后立即拿到新入口；
+// 主入口采用稳定 app.js + 版本查询，旧页面缓存不会引用已删除的哈希文件。离线才回退缓存。
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const STATIC_CACHE = `iconshub-static-${CACHE_VERSION}`;
 const ICON_CACHE = `iconshub-icons-${CACHE_VERSION}`;
 const DATA_CACHE = `iconshub-data-${CACHE_VERSION}`;
@@ -61,7 +62,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(DATA_CACHE).then(async (cache) => {
         try {
-          const response = await fetch(request);
+          const response = await fetch(request, { cache: 'no-cache' });
           if (response && response.status === 200) cache.put(request, response.clone());
           return response;
         } catch (error) {
@@ -79,7 +80,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         try {
-          const response = await fetch(request);
+          const response = await fetch(request, { cache: 'no-cache' });
           if (response && response.status === 200) cache.put(request, response.clone());
           return response;
         } catch (error) {
