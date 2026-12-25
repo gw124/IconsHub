@@ -16,9 +16,10 @@ import {
   readRepositoryFile,
   readRepositoryBlobBase64,
   publishCommit,
+  publishCommitBatches,
   encodeBase64Utf8,
   findPublishRun,
-} from './lib/github.mjs?v=a6b25bcc8410';
+} from './lib/github.mjs?v=da3696acca06';
 import {
   MAX_UPLOAD_FILES,
   MAX_UPLOAD_BYTES,
@@ -30,8 +31,9 @@ import {
   uniqueIconUploadPath,
   renamedIconPath,
   listIconCategoriesFromTree,
-} from './lib/icons.mjs?v=58e06755cab3';
+} from './lib/icons.mjs?v=f98b461e27e7';
 import { planIconRename, buildIconBatchPlan, iconBatchCommitMessage } from './lib/icon-batch.mjs?v=f83787f6ad18';
+import { planPublishBatches, publishBatchCount } from './lib/publish-batches.mjs?v=7957293ac5c9';
 import {
   CATEGORY_TITLES_PATH,
   parseCategoryTitles,
@@ -1190,7 +1192,10 @@ async function handlePublishAllDrafts() {
       if (!target) throw new Error(`上传草稿“${item.safeName}”的分类“${item.category}”已不在分类草稿中，请重新选择分类`);
       uploadTargets.push(target);
     }
-    prepared = { nextConfig, configChanged, configText, uploadQueue, finalEntries, inlineNew, titlesText, titlesChanged, visibilityText, visibilityChanged, iconPlan, uploadTargets, before };
+    const plannedFileCount = (configChanged ? 1 : 0) + (titlesChanged ? 1 : 0) + (visibilityChanged ? 1 : 0) + (iconPlan?.operations.length || 0) + uploadQueue.length;
+    const plannedDeletionCount = iconPlan?.deletions.length || 0;
+    const batchCount = publishBatchCount(plannedFileCount, plannedDeletionCount);
+    prepared = { nextConfig, configChanged, configText, uploadQueue, finalEntries, inlineNew, titlesText, titlesChanged, visibilityText, visibilityChanged, iconPlan, uploadTargets, before, plannedFileCount, plannedDeletionCount, batchCount };
   } catch (error) {
     setDraftStatus(`❌ ${errorMessage(error)}`, 'error');
     showBanner(errorMessage(error), 'error');
@@ -1208,7 +1213,12 @@ async function handlePublishAllDrafts() {
   const stagedDeletes = Array.from(state.iconDraftDeletes, (path) => path.split('/').pop());
   if (stagedDeletes.length) lines.push(`• 删除 ${stagedDeletes.length} 个：${iconBatchNameList(stagedDeletes)}`);
   if (iconPlan?.overwrittenDeletes.length) lines.push(`  （其中 ${iconPlan.overwrittenDeletes.length} 个旧文件位置将由同批重命名的新文件覆盖）`);
-  lines.push('', `以上全部内容只发起一次 Git 提交到 ${REPO.branch} 分支，推送后自动构建发布；重命名的旧链接会失效。`);
+  if (prepared.batchCount > 1) {
+    lines.push('', `本次需写入 ${prepared.plannedFileCount} 个文件内容并处理 ${prepared.plannedDeletionCount} 个旧路径删除，超过单批上限 21 个文件内容 / 20 个删除路径。`);
+    lines.push(`将自动拆分为 ${prepared.batchCount} 个连续提交分批构建，最后只更新一次 ${REPO.branch} 分支引用并触发一次自动构建发布；全部批次成功前线上内容不会改变。重命名的旧链接会失效。`);
+  } else {
+    lines.push('', `以上全部内容只发起一次 Git 提交到 ${REPO.branch} 分支，推送后自动构建发布；重命名的旧链接会失效。`);
+  }
   if (!window.confirm(lines.join('\n'))) return;
 
   setBusy(true);
@@ -1256,13 +1266,17 @@ async function handlePublishAllDrafts() {
     if (renameCount) parts.push(`rename ${renameCount} icon${renameCount > 1 ? 's' : ''}`);
     if (deleteCount) parts.push(`delete ${deleteCount} icon${deleteCount > 1 ? 's' : ''}`);
     const message = `Draft box: ${parts.join(', ')} via IconsHub admin`;
-    setDraftStatus('正在一次提交草稿箱全部更改…', '');
-    const result = await publishCommit({
+    // 文件（元数据 / 重命名新副本 / 上传图标）与删除路径分别按单批上限切片；先写新副本，清理旧路径可同批或落入后续批。
+    const commitBatches = planPublishBatches({ files, deletions, message });
+    const totalBatches = commitBatches.length;
+    setDraftStatus(totalBatches > 1 ? `共需 ${totalBatches} 批，正在准备分批推送…` : '正在一次提交草稿箱全部更改…', '');
+    const result = await publishCommitBatches({
       token, owner: REPO.owner, repo: REPO.name, branch: REPO.branch,
-      message, files, deletions,
+      batches: commitBatches,
       onProgress: (event) => { setPublishStatus('publishing', event.text); setDraftStatus(event.text, ''); },
     });
     const short = result.commitSha.slice(0, 7);
+    const commitCount = Array.isArray(result.commits) ? result.commits.length : totalBatches;
     // 提交已成功：只清空本地草稿，再刷新仓库内容；即使刷新暂时失败也不会误导为需要重推
     state.queue = []; state.lastUploaded = uploadQueue.length ? { count: uploadQueue.length, categories: uploadedGroups } : null;
     resetNewCategoryInputs(); resetIconDrafts(); state.categoryDraftDirty = false;
@@ -1273,14 +1287,16 @@ async function handlePublishAllDrafts() {
     if (renameCount) summary.push(`重命名 ${renameCount} 个`);
     if (deleteCount) summary.push(`删除 ${deleteCount} 个`);
     if (iconPlan?.overwrittenDeletes.length) summary.push(`${iconPlan.overwrittenDeletes.length} 个旧路径由新名称覆盖`);
-    const successMessage = `已从草稿箱统一提交 ${short}：${summary.join('、')}。正在自动构建发布。`;
+    const successMessage = commitCount > 1
+      ? `已从草稿箱自动分批推送 ${commitCount} 个连续提交（最后 ${short}）：${summary.join('、')}。只更新一次分支，正在自动构建发布。`
+      : `已从草稿箱统一提交 ${short}：${summary.join('、')}。正在自动构建发布。`;
     state.draftUiSignature = null;
-    setDraftStatus(`✅ 已提交 ${short}，等待自动发布`, 'success');
+    setDraftStatus(commitCount > 1 ? `✅ 已分批推送 ${commitCount} 个提交，最后 ${short}，等待自动发布` : `✅ 已提交 ${short}，等待自动发布`, 'success');
     showBanner(successMessage, 'ok');
     try { await loadWorkspace(uploadedGroups[0]?.name || null); }
     catch (refreshError) {
       console.warn('草稿已提交但刷新内容失败：', refreshError);
-      showBanner(`✅ 已从草稿箱提交 ${short}，但刷新后台内容失败：${errorMessage(refreshError)}。请稍后点“刷新内容”，不要重复提交。`, 'warn');
+      showBanner(`✅ 已从草稿箱推送${commitCount > 1 ? ` ${commitCount} 个分批提交` : ` ${short}`}，但刷新后台内容失败：${errorMessage(refreshError)}。请稍后点“刷新内容”，不要重复提交。`, 'warn');
     }
     void watchPublish(result.commitSha, '草稿箱全部更改已发布上线', 'draft');
   } catch (error) {
@@ -1595,13 +1611,13 @@ function addFiles(fileList) {
   const defaultCategory = $('category-select').value || '__new__';
   const problems = [];
   for (const file of incoming) {
-    if (state.queue.length >= MAX_UPLOAD_FILES) { problems.push(`单次最多上传 ${MAX_UPLOAD_FILES} 个图标，已忽略 ${file.name}`); continue; }
+    if (state.queue.length >= MAX_UPLOAD_FILES) { problems.push(`草稿箱最多容纳 ${MAX_UPLOAD_FILES} 个待上传图标，已忽略 ${file.name}`); continue; }
     let safeName;
     try { safeName = sanitizeIconFileName(file.name); } catch (error) { problems.push(errorMessage(error)); continue; }
     const sizeProblem = validateIconFile(safeName, file.size);
     if (sizeProblem) { problems.push(sizeProblem); continue; }
     const queuedBytes = state.queue.reduce((sum, item) => sum + item.size, 0);
-    if (queuedBytes + file.size > MAX_UPLOAD_BYTES) { problems.push(`本批总大小不能超过 ${formatBytes(MAX_UPLOAD_BYTES)}，已忽略 ${file.name}`); continue; }
+    if (queuedBytes + file.size > MAX_UPLOAD_BYTES) { problems.push(`草稿箱上传内容合计不能超过 ${formatBytes(MAX_UPLOAD_BYTES)}，已忽略 ${file.name}`); continue; }
     state.queue.push({ file, originalName: file.name, safeName, kind: iconKind(safeName), size: file.size, category: defaultCategory });
   }
   if (state.queue.length) state.lastUploaded = null;

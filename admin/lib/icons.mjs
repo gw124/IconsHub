@@ -9,8 +9,8 @@ export const ICON_EXTENSIONS = Object.freeze(['.png', '.jpg', '.jpeg', '.svg', '
 const ICON_SET = new Set(ICON_EXTENSIONS);
 export const ICON_ROOT = 'public/icon';
 export const MAX_ICON_BYTES = 20 * 1024 * 1024; // 单个图标上限 20MB（发布构建会再压缩 dist 副本）
-export const MAX_UPLOAD_FILES = 20; // 单批最多 20 个文件
-export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 单批合计上限 100MB
+export const MAX_UPLOAD_FILES = 500; // 草稿箱一次最多选择 500 个文件；推送时按单提交 21 个文件内容自动分批
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 草稿箱单次合计上限 100MB（分批推送不改变体积上限）
 
 /** 取最后一个路径段的小写扩展名（包含点）；没有扩展名返回空字符串。 */
 export function iconExtensionOf(filename) {

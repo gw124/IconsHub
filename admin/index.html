@@ -75,9 +75,9 @@
                     <section class="card upload-card">
                         <div class="card-title-row">
                             <div><span class="eyebrow">NEW ICONS</span><h2>上传图标</h2></div>
-                            <span class="chip">单批最多 20 个</span>
+                            <span class="chip">草稿支持 500 个 · 自动分批</span>
                         </div>
-                        <p class="muted">支持 PNG、JPG、JPEG、SVG、WebP、ICO。单个图标 ≤ 20MB；每次最多 20 个文件、合计 ≤ 100MB。原文件提交到 <code>public/icon/&lt;分类&gt;/</code>，自动重建 <code>db.json</code> 并发布；构建时会另外压缩发布副本中的大图，仓库保留原图。</p>
+                        <p class="muted">支持 PNG、JPG、JPEG、SVG、WebP、ICO。单个图标 ≤ 20MB；草稿箱一次最多加入 500 个文件、合计 ≤ 100MB。原文件提交到 <code>public/icon/&lt;分类&gt;/</code>，自动重建 <code>db.json</code> 并发布；构建时会另外压缩发布副本中的大图，仓库保留原图。推送时按单批上限自动拆成多个连续提交：每批最多 21 个文件内容（含配置/分类元数据与重命名副本）和 20 个旧路径删除，全部批次生成后只更新一次分支、只触发一次构建。</p>
                         <div class="form-row">
                             <label for="category-select">上传到分类</label>
                             <select id="category-select"></select>
@@ -319,6 +319,6 @@
 
     <footer class="admin-footer">IconsHub Admin · 仅站点管理员使用 · <span id="config-state"></span></footer>
     <script src="./config.js?v=0f36ae0610aa"></script>
-    <script type="module" src="./admin.mjs?v=d9b7249783d8"></script>
+    <script type="module" src="./admin.mjs?v=3aab82c1fbe6"></script>
 </body>
 </html>
