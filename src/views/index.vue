@@ -858,8 +858,13 @@ onBeforeUnmount(() => {
 }
 
 .category-select:focus-visible {
-  outline: 2px solid var(--accent);
+  /* 分类筛选框选中：浅色主题用纯黑描边，不再使用品牌蓝紫色 */
+  outline: 2px solid #000;
   outline-offset: -2px;
+}
+html[data-theme='dark'] .category-select:focus-visible {
+  /* 深色背景下纯黑不可见，改用中性亮色保持同样清晰的无障碍焦点环 */
+  outline-color: #f3f4f6;
 }
 
 .select-chevron {
