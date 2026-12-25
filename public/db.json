@@ -31,106 +31,6 @@
       "ext": ".png"
     },
     {
-      "name": "Apple_App_Store_Connect",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Books",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Developer",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Fitness",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Freeform",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_GarageBand",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Health",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Invites",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Keynote",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Logo",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Logo_矢量",
-      "type": "svg",
-      "ext": ".svg"
-    },
-    {
-      "name": "Apple_Music-2",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Music_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_News",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Numbers",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Pages",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Podcasts",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_Shortcuts",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_iCloud",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Apple_iMovie",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Audiences",
       "type": "png",
       "ext": ".png"
@@ -1272,6 +1172,108 @@
     },
     {
       "name": "亚洲",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
+  "Apple Series": [
+    {
+      "name": "Activity Monitor",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "App Store",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "App_Store_Connect",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple Business",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple Research",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple Sports",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple Store",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apple TV Remote",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Apps",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Automator",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Books",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Calculator",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Calendar",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Camera",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Chess",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Clock",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Compass",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Console",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Contacts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Developer",
       "type": "png",
       "ext": ".png"
     }
