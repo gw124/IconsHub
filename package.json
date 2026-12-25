@@ -9,7 +9,8 @@
   },
   "license": "MIT",
   "scripts": {
-    "build": "npm run scan-icons && npm run build:config && vue-cli-service build && npm run build:admin && npm run optimize-images",
+    "build": "npm run scan-icons && npm run build:config && vue-cli-service build && npm run build:stabilize-app && npm run build:admin && npm run optimize-images",
+    "build:stabilize-app": "node scripts/stabilize-app-assets.mjs",
     "build:config": "node scripts/build-runtime-config.mjs",
     "build:admin": "node scripts/build-admin.mjs",
     "scan-icons": "node scripts/scan-icons.js",
