@@ -2377,6 +2377,16 @@
       "ext": ".png"
     },
     {
+      "name": "eSIM卡",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "eSIM卡_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "other",
       "type": "png",
       "ext": ".png"
