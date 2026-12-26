@@ -418,6 +418,21 @@
       "ext": ".png"
     },
     {
+      "name": "中国邮政",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
+      "name": "中国邮政_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "中国邮政_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "小红书",
       "type": "png",
       "ext": ".png"
@@ -2323,6 +2338,16 @@
     },
     {
       "name": "QR_Code_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "SIM卡",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "SIM卡_A",
       "type": "png",
       "ext": ".png"
     },
