@@ -1,4 +1,66 @@
 {
+  "Personal Assets": [
+    {
+      "name": "Wen",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Wen_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "及時行樂Logo_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_ICO",
+      "type": "ico",
+      "ext": ".ico"
+    },
+    {
+      "name": "樂_圆",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_圆_A",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "樂_方_A",
+      "type": "png",
+      "ext": ".png"
+    }
+  ],
   "Common": [
     {
       "name": "10000",
@@ -239,11 +301,6 @@
       "name": "Rss",
       "type": "png",
       "ext": ".png"
-    },
-    {
-      "name": "Safari",
-      "type": "jpeg",
-      "ext": ".jpeg"
     },
     {
       "name": "TMDB_A",
@@ -838,68 +895,6 @@
     },
     {
       "name": "Synololgy-VPN",
-      "type": "png",
-      "ext": ".png"
-    }
-  ],
-  "Personal Assets": [
-    {
-      "name": "Wen",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Wen_C",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "及時行樂Logo_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_ICO",
-      "type": "ico",
-      "ext": ".ico"
-    },
-    {
-      "name": "樂_圆",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_圆_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "樂_方_A",
       "type": "png",
       "ext": ".png"
     }
