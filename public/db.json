@@ -1453,11 +1453,6 @@
       "ext": ".png"
     },
     {
-      "name": "Copilot_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Defender - Security",
       "type": "png",
       "ext": ".png"
@@ -1483,22 +1478,12 @@
       "ext": ".png"
     },
     {
-      "name": "Edge-2",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Edge",
       "type": "png",
       "ext": ".png"
     },
     {
       "name": "Events",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Excel-2",
       "type": "png",
       "ext": ".png"
     },
@@ -1638,27 +1623,12 @@
       "ext": ".png"
     },
     {
-      "name": "OneDrive",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "OneDrive_B",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "OneNote-2",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "OneNote",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Onedrive_A",
+      "name": "Onedrive",
       "type": "png",
       "ext": ".png"
     },
@@ -1714,11 +1684,6 @@
     },
     {
       "name": "Power BI",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "PowerPoint-2",
       "type": "png",
       "ext": ".png"
     },
@@ -1813,11 +1778,6 @@
       "ext": ".png"
     },
     {
-      "name": "To Do_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Translator",
       "type": "png",
       "ext": ".png"
@@ -1878,12 +1838,12 @@
       "ext": ".png"
     },
     {
-      "name": "Windows Terminal",
+      "name": "Windows Server",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Windows-server",
+      "name": "Windows Terminal",
       "type": "png",
       "ext": ".png"
     },
@@ -2000,11 +1960,6 @@
       "ext": ".png"
     },
     {
-      "name": "Chrome_A",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Classroom",
       "type": "png",
       "ext": ".png"
@@ -2105,37 +2060,37 @@
       "ext": ".png"
     },
     {
-      "name": "Gmail - Email by Google",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Gmail",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Google_A",
+      "name": "Gmail_A",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Google_cloud",
+      "name": "Google Cloud",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Googledrive",
+      "name": "Google Drive",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Googlemap",
+      "name": "Google Map",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Googlevoice",
+      "name": "Google Voice",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Google",
       "type": "png",
       "ext": ".png"
     },
@@ -2151,11 +2106,6 @@
     },
     {
       "name": "Keep - Notes and lists",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Maps",
       "type": "png",
       "ext": ".png"
     },
@@ -2235,11 +2185,6 @@
       "ext": ".png"
     },
     {
-      "name": "Voice",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
       "name": "Wallet",
       "type": "png",
       "ext": ".png"
@@ -2280,14 +2225,14 @@
       "ext": ".png"
     },
     {
+      "name": "Youtube_A",
+      "type": "svg",
+      "ext": ".svg"
+    },
+    {
       "name": "Youtube_B",
       "type": "png",
       "ext": ".png"
-    },
-    {
-      "name": "Youtube_C",
-      "type": "svg",
-      "ext": ".svg"
     },
     {
       "name": "gFiber - The Google Fiber App",
