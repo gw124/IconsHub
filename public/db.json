@@ -1778,6 +1778,11 @@
       "ext": ".png"
     },
     {
+      "name": "VS Code",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Viva Engage",
       "type": "png",
       "ext": ".png"
@@ -1789,11 +1794,6 @@
     },
     {
       "name": "Voice Recorder",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Vscode",
       "type": "png",
       "ext": ".png"
     },
