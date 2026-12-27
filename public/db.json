@@ -904,6 +904,21 @@
       "ext": ".png"
     },
     {
+      "name": "Synology_B",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology_C",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology_D",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Synololgy-Chat",
       "type": "png",
       "ext": ".png"
