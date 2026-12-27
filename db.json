@@ -814,6 +814,31 @@
   ],
   "Synology NAS": [
     {
+      "name": "Active Backup for Business",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "BeePhotos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Download",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology Calendar",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology Contacts",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "Synology-Audio",
       "type": "png",
       "ext": ".png"
@@ -835,6 +860,11 @@
     },
     {
       "name": "Synology-Finder",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Synology-Finder_A",
       "type": "png",
       "ext": ".png"
     },
