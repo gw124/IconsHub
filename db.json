@@ -819,7 +819,37 @@
       "ext": ".png"
     },
     {
+      "name": "Audio",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
       "name": "BeePhotos",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Calendar",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Cam",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Chat",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Cloud",
+      "type": "png",
+      "ext": ".png"
+    },
+    {
+      "name": "Contacts",
       "type": "png",
       "ext": ".png"
     },
@@ -829,67 +859,67 @@
       "ext": ".png"
     },
     {
-      "name": "Synology Calendar",
+      "name": "Drive",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology Contacts",
+      "name": "File",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Audio",
+      "name": "Finder",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Cam",
+      "name": "Finder_A",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Cloud",
+      "name": "LiveCam",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-File",
+      "name": "Mail",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Finder",
+      "name": "Moments",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Finder_A",
+      "name": "Note",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Note",
+      "name": "Photo",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Photo",
+      "name": "Photos",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Router",
+      "name": "Router",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Surveillance-station",
+      "name": "Secure",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synology-Video",
+      "name": "Surveillance Station",
       "type": "png",
       "ext": ".png"
     },
@@ -919,42 +949,12 @@
       "ext": ".png"
     },
     {
-      "name": "Synololgy-Chat",
+      "name": "VPN",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "Synololgy-Drive",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-LiveCam",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-Mail",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-Moments",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-Photos",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-Secure",
-      "type": "png",
-      "ext": ".png"
-    },
-    {
-      "name": "Synololgy-VPN",
+      "name": "Video",
       "type": "png",
       "ext": ".png"
     }
@@ -966,12 +966,12 @@
       "ext": ".png"
     },
     {
-      "name": "App Store",
+      "name": "App Store Connect",
       "type": "png",
       "ext": ".png"
     },
     {
-      "name": "App_Store_Connect",
+      "name": "App Store",
       "type": "png",
       "ext": ".png"
     },
